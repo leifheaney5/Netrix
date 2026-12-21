@@ -176,7 +176,7 @@ async def test_generic_webhook_is_signed_and_carries_no_inventory(
     (request,) = hook.requests
     assert str(request.url) == GENERIC_URL
     assert (
-        request.headers["x-observenet-signature"]
+        request.headers["x-netrix-signature"]
         == hmac.new(b"s3cret-s3cret", request.content, hashlib.sha256).hexdigest()
     )
     payload = json.loads(request.content)
