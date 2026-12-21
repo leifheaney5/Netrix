@@ -67,6 +67,18 @@ async def bootstrap_admin(session: AsyncSession) -> str:
     return "created"
 
 
+PUBLIC_DEMO_USERNAME = "demo-visitor"
+
+
+async def bootstrap_public_viewer(session: AsyncSession) -> None:
+    """A public demo uses its own database and a guest account with no known password."""
+    users = list((await session.execute(select(User))).scalars())
+    if any(user.username != PUBLIC_DEMO_USERNAME or user.role != "viewer" or user.disabled for user in users):
+        raise RuntimeError("Public demo requires a fresh database without existing accounts")
+    if not users:
+        await create_user(session, username=PUBLIC_DEMO_USERNAME, password=new_secret(32), role="viewer")
+
+
 async def authenticate(session: AsyncSession, username: str, password: str) -> User | None:
     user = (
         await session.execute(select(User).where(User.username == username.strip().lower()))

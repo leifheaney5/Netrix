@@ -102,10 +102,22 @@ async def purge_demo_data() -> int:
 async def bootstrap() -> None:
     cfg = get_config()
     async with session_scope() as session:
+        if cfg.public_demo_mode:
+            for model in (DataSource, Alert, Event, Finding, Asset, NetworkSegment, ProbeTarget):
+                existing = await session.execute(select(model.id).where(model.is_demo.is_(False)).limit(1))
+                if existing.first() is not None:
+                    raise RuntimeError("Public demo requires a dedicated synthetic-only database")
+            real_series = await session.execute(
+                select(MetricSeries.id).where(MetricSeries.quality != "synthetic").limit(1)
+            )
+            if real_series.first() is not None:
+                raise RuntimeError("Public demo requires a dedicated synthetic-only database")
+            await auth_service.bootstrap_public_viewer(session)
         await sync_check_catalog(session)
         await ensure_default_rules(session)
-        outcome = await auth_service.bootstrap_admin(session)
-        await auth_service.ensure_bootstrap_agent_token(session)
+        outcome = "public_demo" if cfg.public_demo_mode else await auth_service.bootstrap_admin(session)
+        if not cfg.public_demo_mode:
+            await auth_service.ensure_bootstrap_agent_token(session)
         if not cfg.demo_mode and (await session.execute(select(ProbeTarget.id).limit(1))).first() is None:
             for spec in DEFAULT_PROBE_TARGETS:
                 session.add(ProbeTarget(**spec))
@@ -160,7 +172,15 @@ def create_app() -> FastAPI:
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         start = time.perf_counter()
-        response = await call_next(request)
+        public_demo_posts = {"/api/v1/auth/demo", "/api/v1/auth/logout", "/graphql"}
+        if (
+            cfg.public_demo_mode
+            and request.method not in {"GET", "HEAD", "OPTIONS"}
+            and not (request.method == "POST" and request.url.path in public_demo_posts)
+        ):
+            response: Response = JSONResponse({"detail": "The public demo is read-only"}, status_code=403)
+        else:
+            response = await call_next(request)
         route = request.scope.get("route")
         HTTP_LATENCY.labels(
             method=request.method, route=getattr(route, "path", "unmatched"), status=str(response.status_code)

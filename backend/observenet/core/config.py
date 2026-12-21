@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,7 @@ class Config(BaseSettings):
 
     env: Literal["development", "test", "production"] = "production"
     demo_mode: bool = False
+    public_demo_mode: bool = False
 
     database_url: str = "postgresql+psycopg://observenet:observenet@postgres:5432/observenet"
     redis_url: str = "redis://redis:6379/0"
@@ -59,6 +60,23 @@ class Config(BaseSettings):
         if v.startswith("postgresql://"):
             return v.replace("postgresql://", "postgresql+psycopg://", 1)
         return v
+
+    @model_validator(mode="after")
+    def _public_demo_requires_isolation(self) -> Config:
+        if self.public_demo_mode:
+            if not self.demo_mode:
+                raise ValueError("Public demo access requires OBSERVENET_DEMO_MODE=true")
+            if any(
+                (
+                    self.admin_password,
+                    self.bootstrap_agent_token,
+                    self.alert_webhook_url,
+                    self.otel_exporter_otlp_endpoint,
+                    self.neo4j_uri,
+                )
+            ):
+                raise ValueError("Public demo must not configure real credentials or external integrations")
+        return self
 
     @property
     def cookie_secure_effective(self) -> bool:

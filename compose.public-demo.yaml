@@ -1,0 +1,28 @@
+# Use with compose.yaml and a dedicated environment file / project name.
+# Only the synthetic generator creates data in this deployment.
+name: netrix-public-demo
+
+x-demo-environment: &demo-environment
+  OBSERVENET_DEMO_MODE: "true"
+  OBSERVENET_PUBLIC_DEMO_MODE: "true"
+  OBSERVENET_ADMIN_PASSWORD: ""
+  OBSERVENET_BOOTSTRAP_AGENT_TOKEN: ""
+  OBSERVENET_ALERT_WEBHOOK_URL: ""
+  OBSERVENET_OTEL_EXPORTER_OTLP_ENDPOINT: ""
+  OBSERVENET_NEO4J_URI: ""
+
+services:
+  migrate:
+    environment: *demo-environment
+  api:
+    environment: *demo-environment
+  worker:
+    environment: *demo-environment
+    depends_on:
+      api:
+        condition: service_healthy
+  scheduler:
+    environment: *demo-environment
+    depends_on:
+      api:
+        condition: service_healthy

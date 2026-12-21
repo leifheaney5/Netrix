@@ -92,6 +92,22 @@ Everything in demo mode is synthetic and marked `DEMO` with a banner on every pa
 collectors are rejected while it is on, and demo rows are purged automatically the next
 time the stack starts in real mode. Stop it and remove its data with `make demo-down`.
 
+### Public read-only demo
+
+The public demo uses a dedicated synthetic database and guest sessions with the viewer role.
+It rejects real collectors, existing real observations, password sign-in and write requests.
+It deliberately starts without an administrator account or external integrations.
+
+```bash
+sh scripts/init-public-demo.sh
+docker compose --env-file .env.public-demo -p netrix-public-demo -f compose.yaml -f compose.public-demo.yaml up --build -d postgres redis migrate api worker scheduler web
+```
+
+Open <http://localhost:8082> and choose **Explore public demo**. All observations and findings
+are generated for the demonstration. Keep this Compose project and its database separate from
+any genuine network installation. The example binds the web interface to loopback. An HTTPS
+front end can be configured for a separate public demo deployment using its own hostname.
+
 ### Gateway latency needs ICMP permission
 
 The collector runs unprivileged. For gateway ping it uses unprivileged ICMP sockets, which
