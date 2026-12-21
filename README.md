@@ -208,6 +208,15 @@ Building behind a TLS-inspecting proxy: see the header of
 
 The [CI workflow](.github/workflows/ci.yml) checks the backend, Linux agent, frontend, database migrations and synthetic end-to-end workflow. The development commands above reproduce these checks locally.
 
+## Screenshots
+
+Captured from the isolated Netrix guest demo. All device identities, addresses, metrics,
+and security observations are synthetic.
+
+![Netrix synthetic network dashboard](docs/screenshots/demo-overview.png)
+
+[View an example security finding and its evidence](docs/screenshots/demo-finding.png).
+
 ## Repository layout
 
 ```
