@@ -178,7 +178,7 @@ def create_app() -> FastAPI:
             and request.method not in {"GET", "HEAD", "OPTIONS"}
             and not (request.method == "POST" and request.url.path in public_demo_posts)
         ):
-            response = JSONResponse({"detail": "The public demo is read-only"}, status_code=403)
+            response: Response = JSONResponse({"detail": "The public demo is read-only"}, status_code=403)
         else:
             response = await call_next(request)
         route = request.scope.get("route")
