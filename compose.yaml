@@ -15,6 +15,7 @@ x-backend: &backend
   environment: &backend-env
     OBSERVENET_ENV: production
     OBSERVENET_DEMO_MODE: ${OBSERVENET_DEMO_MODE:-false}
+    OBSERVENET_PUBLIC_DEMO_MODE: ${OBSERVENET_PUBLIC_DEMO_MODE:-false}
     OBSERVENET_DATABASE_URL: postgresql+psycopg://observenet:${POSTGRES_PASSWORD:?run `make init` to create .env}@postgres:5432/observenet
     OBSERVENET_REDIS_URL: redis://redis:6379/0
     OBSERVENET_SECRET_KEY: ${OBSERVENET_SECRET_KEY:?run `make init` to create .env}
