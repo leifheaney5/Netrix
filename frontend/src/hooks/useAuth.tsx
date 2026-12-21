@@ -11,6 +11,7 @@ interface AuthState {
   isAdmin: boolean;
   demoMode: boolean;
   login: (username: string, password: string) => Promise<void>;
+  enterDemo: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -63,6 +64,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [qc]);
 
+  const enterDemo = useCallback(async () => {
+    const res = await api.post<Me>("/auth/demo");
+    setCsrfToken(res.csrf_token);
+    qc.setQueryData(["me"], res);
+  }, [qc]);
+
   const value = useMemo<AuthState>(
     () => ({
       me,
@@ -71,9 +78,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: me?.user.role === "admin",
       demoMode: me?.demo_mode ?? meta.data?.demo_mode ?? false,
       login,
+      enterDemo,
       logout,
     }),
-    [me, meta.data, meQuery.isLoading, login, logout],
+    [me, meta.data, meQuery.isLoading, login, enterDemo, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

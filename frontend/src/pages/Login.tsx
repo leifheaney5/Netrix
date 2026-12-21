@@ -8,7 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { ApiError } from "@/lib/api";
 
 export function LoginPage() {
-  const { login, meta } = useAuth();
+  const { enterDemo, login, meta } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +27,18 @@ export function LoginPage() {
     }
   }
 
+  async function openDemo() {
+    setBusy(true);
+    setError(null);
+    try {
+      await enterDemo();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not open the demo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="flex min-h-full flex-col">
       {meta?.demo_mode && <DemoBanner />}
@@ -36,16 +48,27 @@ export function LoginPage() {
             <Logo size={36} />
           </div>
           <Card className="p-6">
-            <h1 className="text-base font-semibold text-ink">Sign in</h1>
-            <p className="mt-1 text-xs leading-relaxed text-muted">Network data is private. Sign in to view devices, traffic and findings.</p>
-            {meta?.setup_required && (
+            <h1 className="text-base font-semibold text-ink">{meta?.public_demo_mode ? "Explore Netrix" : "Sign in"}</h1>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              {meta?.public_demo_mode
+                ? "Explore a synthetic network with read-only guest access. Devices, metrics, and findings are generated for this demo."
+                : "Network data is private. Sign in to view devices, traffic and findings."}
+            </p>
+            {!meta?.public_demo_mode && meta?.setup_required && (
               <div className="mt-4">
                 <Notice tone="warn" title="No administrator account exists" icon={<KeyRound className="h-4 w-4" />}>
                   {meta.setup_hint}
                 </Notice>
               </div>
             )}
-            <form onSubmit={submit} className="mt-5 space-y-4" noValidate>
+            {meta?.public_demo_mode ? (
+              <div className="mt-5 space-y-4">
+                {error && <Notice tone="warn">{error}</Notice>}
+                <Button type="button" variant="primary" className="w-full" loading={busy} onClick={() => void openDemo()}>
+                  Explore public demo
+                </Button>
+              </div>
+            ) : <form onSubmit={submit} className="mt-5 space-y-4" noValidate>
               <Field label="Username" htmlFor="username">
                 <Input id="username" name="username" autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} required />
               </Field>
@@ -55,12 +78,12 @@ export function LoginPage() {
               <Button type="submit" variant="primary" className="w-full" loading={busy} disabled={!username || !password}>
                 <Lock className="h-3.5 w-3.5" aria-hidden /> Sign in
               </Button>
-            </form>
+            </form>}
           </Card>
           <p className="mt-4 text-center text-[11px] leading-relaxed text-faint">
             Netrix {meta?.version ? `v${meta.version}` : ""} · read-only home-network observability.
             <br />
-            There are no default credentials.
+            {meta?.public_demo_mode ? "Synthetic data only." : "There are no default credentials."}
           </p>
         </div>
       </div>
