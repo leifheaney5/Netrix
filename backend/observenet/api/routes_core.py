@@ -70,7 +70,7 @@ async def meta(db: DbSession) -> S.Meta:
     cfg = get_config()
     setup = await service.user_count(db) == 0
     return S.Meta(
-        version=__version__, demo_mode=cfg.demo_mode, setup_required=setup,
+        version=__version__, demo_mode=cfg.demo_mode, public_demo_mode=cfg.public_demo_mode, setup_required=setup,
         setup_hint="No administrator exists. Set OBSERVENET_ADMIN_PASSWORD (12+ characters) and restart the API, "
                    "or run: docker compose exec api python -m observenet.cli create-admin" if setup else None,
     )  # fmt: skip
@@ -168,6 +168,24 @@ async def login(body: S.LoginRequest, request: Request, response: Response, db: 
     add_audit(db, "auth.login", actor_user_id=user.id, actor_label=user.username, ip=ip)
     _set_cookies(response, raw, sess.csrf_token)
     return S.MeOut(user=S.UserOut.model_validate(user), csrf_token=sess.csrf_token, demo_mode=cfg.demo_mode)
+
+
+@router.post("/auth/demo", tags=["auth"], response_model=S.MeOut)
+async def enter_public_demo(request: Request, response: Response, db: DbSession) -> S.MeOut:
+    cfg = get_config()
+    if not cfg.public_demo_mode:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "public demo is unavailable")
+    ip = client_ip(request) or "unknown"
+    if not await ratelimit.hit(f"demo:{ip}", limit=cfg.login_rate_limit_per_minute):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too many demo sessions; wait a minute")
+    user = (
+        await db.execute(select(User).where(User.username == service.PUBLIC_DEMO_USERNAME))
+    ).scalar_one_or_none()
+    if user is None or user.disabled or user.role != "viewer":
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "demo viewer is unavailable")
+    raw, sess = await service.create_session(db, user, ip=None, user_agent=None)
+    _set_cookies(response, raw, sess.csrf_token)
+    return S.MeOut(user=S.UserOut.model_validate(user), csrf_token=sess.csrf_token, demo_mode=True)
 
 
 @router.post("/auth/logout", tags=["auth"], status_code=204)

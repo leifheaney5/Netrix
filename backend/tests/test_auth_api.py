@@ -44,7 +44,8 @@ async def test_every_route_except_health_meta_and_login_requires_authentication(
             if method not in ("get", "post", "put", "patch", "delete") or (method, path) in PUBLIC:
                 continue
             resp = await client.request(method.upper(), fill(path), json={})
-            assert resp.status_code == 401, (
+            expected = 404 if path == "/api/v1/auth/demo" else 401
+            assert resp.status_code == expected, (
                 f"{method.upper()} {path} answered {resp.status_code} without credentials"
             )
             checked += 1
@@ -55,7 +56,7 @@ async def test_every_route_except_health_meta_and_login_requires_authentication(
 
 async def test_unauthenticated_meta_leaks_nothing_but_setup_state(client: httpx.AsyncClient) -> None:
     body = (await client.get("/api/v1/meta")).json()
-    assert set(body) == {"name", "version", "demo_mode", "setup_required", "setup_hint"}
+    assert set(body) == {"name", "version", "demo_mode", "public_demo_mode", "setup_required", "setup_hint"}
     assert body["setup_required"] is True and "OBSERVENET_ADMIN_PASSWORD" in body["setup_hint"]
     health = (await client.get("/api/v1/health")).json()
     assert health == {"status": "ok"}

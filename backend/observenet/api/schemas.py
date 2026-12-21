@@ -18,6 +18,7 @@ class Meta(BaseModel):
     name: str = "Netrix"
     version: str
     demo_mode: bool
+    public_demo_mode: bool = False
     setup_required: bool
     setup_hint: str | None = None
 
