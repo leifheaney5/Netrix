@@ -4,28 +4,28 @@
 
 :root {
   color-scheme: dark;
-  /* surfaces: deep navy / near-black */
-  --bg: 6 10 19;
-  --surface: 12 19 34;
-  --raised: 17 26 46;
-  --line: 30 41 66;
+  /* Graphite workstation surfaces. Colour is reserved for telemetry and state. */
+  --bg: 15 19 21;
+  --surface: 21 26 29;
+  --raised: 31 38 42;
+  --line: 51 61 66;
   /* ink */
-  --ink: 230 236 247;
-  --muted: 148 163 190;
-  --faint: 100 114 143;
+  --ink: 235 240 239;
+  --muted: 171 184 185;
+  --faint: 133 151 153;
   /* brand accents (UI chrome only) */
-  --accent: 34 211 238;
-  --violet: 139 92 246;
+  --accent: 39 205 225;
+  --violet: 178 169 211;
   /* status: reserved, always paired with an icon + label */
-  --good: 52 211 153;
-  --warn: 251 191 36;
-  --serious: 251 146 60;
-  --crit: 248 113 113;
+  --good: 106 211 158;
+  --warn: 234 191 101;
+  --serious: 244 158 104;
+  --crit: 242 126 120;
   /* chart series: validated on the dark surface (lightness band, CVD separation, contrast) */
-  --series-1: #0ea5c4;
-  --series-2: #8b5cf6;
-  --series-3: #d55181;
-  --series-4: #c98500;
+  --series-1: #29c9de;
+  --series-2: #e7b96c;
+  --series-3: #c1b4ef;
+  --series-4: #75cda6;
 }
 
 @layer base {
@@ -36,10 +36,8 @@
   }
   body {
     @apply bg-bg text-ink antialiased;
-    font-feature-settings: "cv11", "ss01";
-    background-image: radial-gradient(1200px 500px at 85% -10%, rgb(139 92 246 / 0.07), transparent 60%),
-      radial-gradient(900px 420px at 0% 0%, rgb(34 211 238 / 0.05), transparent 60%);
-    background-attachment: fixed;
+    font-feature-settings: "tnum";
+    font-optical-sizing: auto;
   }
   *:focus-visible {
     @apply outline-none ring-2 ring-accent/70 ring-offset-2 ring-offset-bg;
@@ -56,7 +54,7 @@
   }
   ::-webkit-scrollbar-thumb {
     background: rgb(var(--line));
-    border-radius: 8px;
+    border-radius: 2px;
   }
 }
 

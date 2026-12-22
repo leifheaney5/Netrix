@@ -31,7 +31,7 @@ export function Dialog({
         <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm data-[state=open]:animate-fade-in" />
         <DialogPrimitive.Content
           className={cn(
-            "fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-2xl",
+            "fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[3px] border border-line bg-surface p-5 shadow-2xl",
             wide ? "max-w-2xl" : "max-w-md",
           )}
         >
@@ -65,7 +65,7 @@ export function DropdownMenuContent({ children, align = "end" }: { children: Rea
       <DropdownPrimitive.Content
         align={align}
         sideOffset={6}
-        className="z-50 min-w-[190px] rounded-lg border border-line bg-surface p-1 text-sm shadow-2xl data-[state=open]:animate-fade-in"
+        className="z-50 min-w-[190px] rounded-[3px] border border-line bg-surface p-1 text-sm shadow-2xl data-[state=open]:animate-fade-in"
       >
         {children}
       </DropdownPrimitive.Content>

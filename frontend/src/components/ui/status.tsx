@@ -20,7 +20,7 @@ const TONES: Record<Tone, string> = {
 /** Status is never colour alone: every badge carries an icon and a text label. */
 export function Badge({ tone = "neutral", icon: Icon, children, className, title }: { tone?: Tone; icon?: LucideIcon; children: ReactNode; className?: string; title?: string }) {
   return (
-    <span title={title} className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium", TONES[tone], className)}>
+    <span title={title} className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 text-[11px] font-medium", TONES[tone], className)}>
       {Icon && <Icon className="h-3 w-3" aria-hidden />}
       {children}
     </span>
@@ -136,7 +136,7 @@ export function Provenance({ ts, source, point, className }: { ts?: string | nul
         </time>
       )}
       {ts && source && " · "}
-      {source && <span title={point ? `Observation point: ${titleCase(point)}` : undefined}>{source}</span>}
+      {source && <span title={point ? `${source} · Observation point: ${titleCase(point)}` : source}>{source}</span>}
     </p>
   );
 }
@@ -168,8 +168,8 @@ export function HealthBadge({ state }: { state: string }) {
 
 export function DemoTag() {
   return (
-    <Badge tone="violet" title="Synthetic demo data — not a real measurement">
-      DEMO
-    </Badge>
+    <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-medium tracking-wide text-warn" title="Synthetic demo data — not a real measurement">
+      <span className="h-1.5 w-1.5 border border-warn" aria-hidden /> DEMO
+    </span>
   );
 }

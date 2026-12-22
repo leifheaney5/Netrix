@@ -41,7 +41,7 @@ export function LiveIndicator() {
         data-testid="live-indicator"
         data-status={noSamples ? "no-data" : status}
         aria-label={`Live stream: ${c.label}`}
-        className="flex cursor-help items-center gap-2 rounded-full border border-line bg-raised/70 px-2.5 py-1 text-xs"
+        className="flex cursor-help items-center gap-2 px-2 py-1.5 text-xs"
       >
         <span className="relative flex h-2 w-2">
           {status === "live" && !noSamples && <span className={cn("absolute inset-0 animate-pulse-ring rounded-full", c.dot)} />}
