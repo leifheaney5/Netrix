@@ -108,6 +108,16 @@ are generated for the demonstration. Keep this Compose project and its database 
 any genuine network installation. The example binds the web interface to loopback. An HTTPS
 front end can be configured for a separate public demo deployment using its own hostname.
 
+For a hosted Railway demo, the API, worker and scheduler use `/backend` with
+`Dockerfile.railway`; the web service uses `/frontend` with `Dockerfile.railway`.
+These images use the same locked dependencies and unprivileged runtime as Compose.
+Configure `OBSERVENET_DEMO_MODE=true` and `OBSERVENET_PUBLIC_DEMO_MODE=true` for all
+backend processes, private PostgreSQL and Redis connection strings, and a random session
+secret. Run `alembic upgrade head` before starting the API, then start the worker and
+scheduler using the commands in `compose.yaml`. Set `NETRIX_API_HOST` to the API service's
+private DNS name and expose only the web service on port 8080. Set the backend's public URL
+and allowed hosts to the HTTPS demo hostname for secure guest sessions.
+
 ### Gateway latency needs ICMP permission
 
 The collector runs unprivileged. For gateway ping it uses unprivileged ICMP sockets, which
