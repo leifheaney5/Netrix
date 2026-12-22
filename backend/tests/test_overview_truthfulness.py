@@ -358,7 +358,7 @@ async def test_demo_mode_is_flagged_everywhere_and_its_data_is_marked_synthetic(
     from observenet.api.app import bootstrap, create_app
     from observenet.auth import service as auth_service
     from observenet.services import ingest as ingest_service
-    from observenet.services.demo import DemoGenerator
+    from observenet.services.demo import DemoGenerator, seed_device_profiles
     from tests.conftest import ADMIN_PASSWORD, login
 
     set_config(demo_mode="true")
@@ -398,6 +398,7 @@ async def test_demo_mode_is_flagged_everywhere_and_its_data_is_marked_synthetic(
         await tasks.process_ingest.fn.__wrapped__(*args)
 
     async with session_scope() as session:
+        await seed_device_profiles(session)
         assert all(
             s.is_demo and s.kind == "demo" for s in (await session.execute(select(DataSource))).scalars()
         )
@@ -412,7 +413,21 @@ async def test_demo_mode_is_flagged_everywhere_and_its_data_is_marked_synthetic(
         overview = (await c.get("/api/v1/overview")).json()
         assert overview["demo_mode"] is True
         assert kpis(overview)["wan_download"]["detail"]["synthetic"] is True
-        assert all(d["is_demo"] for d in (await c.get("/api/v1/devices")).json()["items"])
+        devices = (await c.get("/api/v1/devices")).json()["items"]
+        assert all(d["is_demo"] for d in devices)
+        by_name = {d["name"]: d for d in devices}
+        assert by_name["Office workstation"]["hostname"] == "demo-windows-pc"
+        assert by_name["Media server"]["asset_type"] == "server"
+        assert by_name["Living room TV"]["asset_type"] == "tv"
+        assert by_name["Living room TV"]["primary_ip"] == "192.168.50.21"
+        # A cleared alias is an intentional edit, even when the asset looks unlabelled again.
+        tv_url = f"/api/v1/devices/{by_name['Living room TV']['id']}"
+        assert (await c.patch(tv_url, json={"display_name": None, "asset_type": "other"})).status_code == 200
+        async with session_scope() as session:
+            await seed_device_profiles(session)
+        edited = (await c.get(tv_url)).json()["device"]
+        assert edited["display_name"] is None
+        assert edited["asset_type"] == "other"
         assert all(f["is_demo"] for f in (await c.get("/api/v1/findings")).json())
         assert all(s["is_demo"] for s in (await c.get("/api/v1/sources")).json())
         state = (await c.get("/api/v1/demo/state")).json()
