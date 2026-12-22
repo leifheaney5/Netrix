@@ -89,7 +89,7 @@ test.describe("dashboard end to end", () => {
 
   test("every main page renders real content", async ({ page }) => {
     const pages: [string, RegExp][] = [
-      ["Devices", /Devices/],
+      ["Devices", /Device Explorer/],
       ["Traffic", /Traffic/],
       ["Connectivity", /Connectivity/],
       ["Security", /Security/],
