@@ -5,6 +5,12 @@ export const ASSET_TYPES = [
   "router", "switch", "access_point", "tv", "console", "nas", "other",
 ] as const; // mirrors backend/observenet/models/inventory.py ASSET_TYPES
 
+const TYPE_LABELS: Record<string, string> = { iot: "IoT", nas: "NAS", tv: "TV" };
+
+export function deviceTypeLabel(type: string) {
+  return TYPE_LABELS[type] ?? type.replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
+}
+
 export interface IdentityRow {
   kind: string;
   value: string;

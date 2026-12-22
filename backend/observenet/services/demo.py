@@ -14,7 +14,8 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import String, cast, exists, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from observenet.auth import service as auth_service
 from observenet.auth.crypto import new_agent_token
@@ -23,7 +24,7 @@ from observenet.core.db import session_scope
 from observenet.core.logging import get_logger
 from observenet.core.redis import get_redis
 from observenet.core.time import utcnow
-from observenet.models import ApiToken, DataSource, ProbeTarget
+from observenet.models import ApiToken, Asset, AssetIdentity, AuditEvent, DataSource, ProbeTarget
 from observenet.schemas.ingest import IngestPayload
 from observenet.services import ingest as ingest_service
 
@@ -45,6 +46,49 @@ AGENTS = [
     {"uid": "demo-linux-0001", "hostname": "demo-linux-server", "emulates": "linux"},
     {"uid": "demo-windows-0001", "hostname": "demo-windows-pc", "emulates": "windows"},
 ]
+
+# Friendly labels belong to the fictional inventory, never to the identity matcher.
+# The gateway reports counters separately from the router seen on the LAN.
+DEMO_PROFILES = {
+    ("agent_uid", "demo-gateway-0001"): ("Gateway monitor", "router"),
+    ("agent_uid", "demo-linux-0001"): ("Media server", "server"),
+    ("agent_uid", "demo-windows-0001"): ("Office workstation", "desktop"),
+    ("mac", "00:00:5e:00:53:01"): ("Home router", "router"),
+    ("mac", "00:00:5e:00:53:21"): ("Living room TV", "tv"),
+    ("mac", "00:00:5e:00:53:22"): ("Studio laptop", "laptop"),
+    ("mac", "00:00:5e:00:53:31"): ("Game console", "console"),
+    ("mac", "00:00:5e:00:53:40"): ("Hallway camera", "iot"),
+    ("mac", "00:00:5e:00:53:41"): ("Kitchen tablet", "tablet"),
+    ("mac", "7a:11:22:33:44:55"): ("Guest phone", "phone"),
+    ("mac", "00:00:5e:00:53:60"): ("Office printer", "printer"),
+}
+
+
+async def seed_device_profiles(session: AsyncSession) -> None:
+    """Label newly ingested and pre-existing demo devices, respecting operator edits."""
+    edited = exists().where(
+        AuditEvent.action == "asset.update",
+        AuditEvent.target_type == "asset",
+        AuditEvent.target_id == cast(Asset.id, String),
+    )
+    rows = await session.execute(
+        select(Asset, AssetIdentity.kind, AssetIdentity.value)
+        .join(AssetIdentity, AssetIdentity.asset_id == Asset.id)
+        .where(
+            Asset.is_demo.is_(True),
+            Asset.display_name.is_(None),
+            Asset.merged_into_id.is_(None),
+            AssetIdentity.original_asset_id.is_(None),
+            ~edited,
+        )
+        .with_for_update(of=Asset, skip_locked=True)
+    )
+    for asset, kind, value in rows:
+        profile = DEMO_PROFILES.get((kind, value))
+        if profile:
+            asset.display_name, asset_type = profile
+            if asset.asset_type == "unknown":
+                asset.asset_type = asset_type
 
 
 def _wave(t: float, base: float, swing: float, period: float, noise: float, rng: random.Random) -> float:
@@ -272,6 +316,9 @@ async def run_demo_generator(stop: asyncio.Event) -> None:
         now = utcnow()
         try:
             async with session_scope() as session:
+                # Inventory is enqueued every 30 ticks and applied by a separate worker.
+                if gen.tick % 30 == 1:
+                    await seed_device_profiles(session)
                 requested = {
                     uid
                     for uid in (

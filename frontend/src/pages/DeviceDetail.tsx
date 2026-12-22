@@ -1,17 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, GitMerge, Pencil, Undo2 } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlays";
 import { Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Notice, Spinner, Table, Td, Th } from "@/components/ui/primitives";
-import { Badge, ClassificationBadge, DemoTag, PresenceBadge, SeverityBadge, StatusBadge, Timestamp } from "@/components/ui/status";
+import { Badge, ClassificationBadge, DemoTag, SeverityBadge, StatusBadge, Timestamp } from "@/components/ui/status";
+import { DeviceIcon, DevicePresence } from "@/features/devices/DevicePreview";
+import { DeviceTraffic } from "@/features/devices/DeviceTraffic";
+import { trafficSource, useTrafficSources } from "@/features/devices/traffic";
 import { ActivityCharts } from "@/features/devices/ActivityCharts";
 import { ConfidenceBadge, DefinitionList, FavoriteButton, Hint, Mono, RandomizedMacBadge, VendorCell } from "@/features/devices/bits";
 import { EditDeviceDialog } from "@/features/devices/EditDeviceDialog";
 import { MergeDialog } from "@/features/devices/MergeDialog";
 import { RelationshipsPanel } from "@/features/devices/RelationshipsPanel";
-import { EVIDENCE_LABELS, IDENTITY_LABELS, type AddressRow, type IdentityRow, type InterfaceRow, type MergeRow, type ServiceRow } from "@/features/devices/types";
+import { deviceTypeLabel, EVIDENCE_LABELS, IDENTITY_LABELS, type AddressRow, type IdentityRow, type InterfaceRow, type MergeRow, type ServiceRow } from "@/features/devices/types";
 import { useAuth } from "@/hooks/useAuth";
 import { api, ApiError, type Alert, type Device, type DeviceDetail, type EventRow, type Finding } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -22,6 +25,9 @@ const TABS = ["summary", "addresses", "interfaces", "activity", "findings", "ale
 export function DeviceDetailPage() {
   const { id } = useParams();
   const deviceId = Number(id);
+  const sources = useTrafficSources();
+  const { state } = useLocation();
+  const explorer = typeof state?.explorer === "string" ? state.explorer : "";
   const { isAdmin } = useAuth();
   const qc = useQueryClient();
   const [search, setSearch] = useSearchParams();
@@ -50,8 +56,8 @@ export function DeviceDetailPage() {
   });
 
   const back = (
-    <Link to="/devices" className="mb-3 inline-flex items-center gap-1.5 text-xs text-muted hover:text-ink">
-      <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> All devices
+    <Link to={{ pathname: "/devices", search: explorer }} className="mb-3 inline-flex items-center gap-1.5 text-xs text-muted hover:text-ink">
+      <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Device Explorer
     </Link>
   );
 
@@ -72,6 +78,7 @@ export function DeviceDetailPage() {
 
   const data = detail.data;
   const d = data.device;
+  const source = trafficSource(d, sources.data ?? data.series);
   const identities = data.identities as unknown as IdentityRow[];
   const addresses = data.addresses as unknown as AddressRow[];
   const interfaces = data.interfaces as unknown as InterfaceRow[];
@@ -87,21 +94,20 @@ export function DeviceDetailPage() {
       <div>
         {back}
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <FavoriteButton name={d.name} favorite={d.favorite} onToggle={isAdmin ? () => favorite.mutate(d) : undefined} disabled={favorite.isPending} />
-              <h1 className="min-w-0 break-words text-[28px] font-semibold tracking-tight text-ink">{d.name}</h1>
-              {d.is_demo && <DemoTag />}
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Badge>{titleCase(d.asset_type)}</Badge>
-              {d.managed && <Badge tone="info">Agent installed</Badge>}
-              <PresenceBadge presence={d.presence} />
-              <ConfidenceBadge confidence={d.confidence} reason={d.confidence_reason} />
-              {d.mac_randomized && <RandomizedMacBadge />}
-              {d.tags.map((t) => (
-                <Badge key={t}>{t}</Badge>
-              ))}
+          <div className="flex min-w-0 items-center gap-4">
+            <DeviceIcon type={d.asset_type} large />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="min-w-0 break-words text-[28px] font-semibold tracking-tight text-ink">{d.name}</h1>
+                {(isAdmin || d.favorite) && <FavoriteButton name={d.name} favorite={d.favorite} onToggle={isAdmin ? () => favorite.mutate(d) : undefined} disabled={favorite.isPending} />}
+                {d.is_demo && <DemoTag />}
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                <DevicePresence device={d} />
+                <span>{deviceTypeLabel(d.asset_type)}</span>
+                {d.primary_ip && <Mono>{d.primary_ip}</Mono>}
+                {d.tags.map(t => <Badge key={t}>{t}</Badge>)}
+              </div>
             </div>
           </div>
           {isAdmin && (
@@ -122,70 +128,75 @@ export function DeviceDetailPage() {
         </Notice>
       )}
 
-      <Tabs value={tab} onValueChange={(v) => setSearch(v === "summary" ? {} : { tab: v }, { replace: true })}>
+      <Tabs value={tab} onValueChange={(v) => setSearch(v === "summary" ? {} : { tab: v }, { replace: true, state })}>
         <TabsList label="Device sections">
-          <TabsTrigger value="summary">Summary</TabsTrigger>
+          <TabsTrigger value="summary">Overview</TabsTrigger>
           <TabsTrigger value="addresses">Addresses ({addresses.length})</TabsTrigger>
           <TabsTrigger value="interfaces">Interfaces & services</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
           <TabsTrigger value="findings">Findings ({activeFindings.length})</TabsTrigger>
           <TabsTrigger value="alerts">Alerts ({alerts.length})</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
-          <TabsTrigger value="identity">Identity management</TabsTrigger>
+          <TabsTrigger value="identity">Identity</TabsTrigger>
         </TabsList>
 
         <TabsContent value="summary" className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(330px,1fr)]">
             <Card>
-              <CardHeader title="Details" />
               <CardBody>
-                <DefinitionList
-                  items={[
-                    { term: "Alias", value: d.display_name ?? <span className="text-faint">not set</span> },
-                    { term: "Hostname", value: d.hostname ?? <span className="text-faint">not observed</span> },
-                    { term: "Primary address", value: <Mono>{d.primary_ip ?? "—"}</Mono> },
-                    { term: "MAC address", value: <Mono>{d.primary_mac ?? "none seen"}</Mono> },
-                    { term: "Vendor", value: <VendorCell vendor={d.vendor} method={d.vendor_method} /> },
-                    { term: "Group", value: d.group_name ?? <span className="text-faint">—</span> },
-                    { term: "Owner", value: d.owner ?? <span className="text-faint">—</span> },
-                    { term: "Notes", value: d.notes ? <span className="whitespace-pre-wrap">{d.notes}</span> : <span className="text-faint">—</span> },
-                  ]}
-                />
+                {sources.isLoading ? <Spinner label="Loading traffic" /> : sources.isError ?
+                  <ErrorState error={sources.error} retry={() => void sources.refetch()} /> : <DeviceTraffic source={source} />}
               </CardBody>
             </Card>
             <Card>
-              <CardHeader title="Presence & last seen" subtitle="What the sources actually support saying." />
+              <CardHeader title="Device details" actions={<ConfidenceBadge confidence={d.confidence} reason={d.confidence_reason} />} />
               <CardBody className="space-y-3">
-                <DefinitionList
-                  items={[
-                    { term: "State", value: <PresenceBadge presence={d.presence} /> },
-                    { term: "Basis", value: <span className="text-xs text-muted">{d.presence.basis}</span> },
-                    {
-                      term: "First seen",
-                      value: d.first_seen ? <span className="num text-xs">{formatDateTime(d.first_seen)}</span> : <span className="text-faint">never</span>,
-                    },
-                    {
-                      term: "Last seen",
-                      value: d.last_seen ? (
-                        <span className="text-xs">
-                          <span className="num">{formatDateTime(d.last_seen)}</span> (<Timestamp ts={d.last_seen} />)
-                          {d.last_seen_source && <span className="text-faint"> via {d.last_seen_source}</span>}
-                        </span>
-                      ) : (
-                        <span className="text-faint">never observed by a live source</span>
-                      ),
-                    },
-                  ]}
-                />
-                <p className="text-[11px] leading-relaxed text-faint">
-                  {d.managed
-                    ? "Last seen is the time of the agent's most recent report."
-                    : "Last seen is the most recent passive sighting. It is uncertain in both directions: neighbour-cache entries can linger a few minutes after a device leaves, and a quiet device can be present without being seen. “Not seen recently” never means disconnected."}
-                </p>
+                <DefinitionList items={[
+                  { term: "Hostname", value: d.hostname ?? "Unknown" },
+                  { term: "IP address", value: <Mono>{d.primary_ip ?? "Unknown"}</Mono> },
+                  { term: "MAC address", value: <Mono>{d.primary_mac ?? "Unknown"}</Mono> },
+                  { term: "Vendor", value: <VendorCell vendor={d.vendor} method={d.vendor_method} /> },
+                  { term: "Source", value: d.last_seen_source ?? "Unknown" },
+                  { term: "First seen", value: <span className="text-xs">{formatDateTime(d.first_seen)}</span> },
+                  { term: "Last seen", value: <Timestamp ts={d.last_seen} /> },
+                  ...(d.owner ? [{ term: "Owner", value: d.owner }] : []),
+                  ...(d.group_name ? [{ term: "Group", value: d.group_name }] : []),
+                  ...(d.notes ? [{ term: "Notes", value: <span className="whitespace-pre-wrap">{d.notes}</span> }] : []),
+                ]} />
+                {d.mac_randomized && <RandomizedMacBadge />}
+                <p className="border-t border-line pt-3 text-xs leading-relaxed text-muted">{d.presence.basis}</p>
               </CardBody>
             </Card>
           </div>
-
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader title="Recent history" actions={<Link className="text-xs text-accent hover:underline" to="?tab=history" state={state}>View history</Link>} />
+              <CardBody>
+                {events.length ? (
+                  <ol className="ml-1 space-y-4 border-l border-line pl-4">
+                    {events.slice(0, 3).map(event => (
+                      <li key={event.id} className="relative">
+                        <span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full bg-accent ring-2 ring-surface" aria-hidden />
+                        <div className="font-mono text-[11px] text-muted">{formatDateTime(event.ts)}</div>
+                        <p className="mt-1 break-words text-sm">{event.message}</p>
+                      </li>
+                    ))}
+                  </ol>
+                ) : <p className="text-sm text-muted">No events recorded yet.</p>}
+              </CardBody>
+            </Card>
+            <Card>
+              <CardHeader title="Open findings" actions={<Link className="text-xs text-accent hover:underline" to="?tab=findings" state={state}>View findings</Link>} />
+              <CardBody className="space-y-3">
+                {activeFindings.length ? activeFindings.slice(0, 4).map(f => (
+                  <div key={f.id} className="flex items-start gap-3 text-sm">
+                    <SeverityBadge severity={f.severity} />
+                    <Link to={`/security/findings/${f.id}`} className="hover:text-accent">{f.title}</Link>
+                  </div>
+                )) : <p className="text-sm text-muted">{d.managed ? "No open findings recorded." : "This device has no agent reporting configuration checks."}</p>}
+              </CardBody>
+            </Card>
+          </div>
           <Card>
             <CardHeader title="Identities" subtitle="The keys this device is recognized by, and how much each one can be trusted." />
             <CardBody className="px-2">
@@ -421,7 +432,8 @@ export function DeviceDetailPage() {
         </TabsContent>
 
         <TabsContent value="activity">
-          <ActivityCharts series={data.series} managed={d.managed} />
+          {source && source.scope !== "net" && <Card className="mb-4"><CardBody><DeviceTraffic source={source} /></CardBody></Card>}
+          {(!source || data.series.some(s => s.metric === "net.rx_bps")) && <ActivityCharts series={data.series} managed={d.managed} />}
         </TabsContent>
 
         <TabsContent value="findings">
