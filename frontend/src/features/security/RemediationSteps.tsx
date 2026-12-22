@@ -25,15 +25,15 @@ export function RemediationSteps({ steps }: { steps: Schemas["RemediationOut"][]
               {s.instruction}
             </p>
             {s.command && (
-              <div className="mt-2 rounded-lg border border-line bg-bg/70">
+              <div className="mt-2 rounded-[3px] border border-line bg-bg">
                 <div className="flex items-center justify-between gap-2 border-b border-line/70 px-3 py-1.5">
                   <span className="flex min-w-0 items-center gap-1.5 text-[11px] leading-snug text-faint">
                     <Terminal className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <span>Run this yourself — Netrix never executes commands</span>
+                    <span>Manual command</span>
                   </span>
                   <CopyButton text={s.command} />
                 </div>
-                <pre className="overflow-x-auto px-3 py-2 font-mono text-xs text-ink">
+                <pre className="whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-relaxed text-ink [overflow-wrap:anywhere]">
                   <code>{s.command}</code>
                 </pre>
               </div>

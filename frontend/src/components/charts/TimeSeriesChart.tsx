@@ -1,5 +1,5 @@
 import { Table2 } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 
 import type { ChartPoint } from "@/hooks/useHistory";
@@ -49,7 +49,6 @@ function summarize(series: ChartSeries[], unit: string): string {
  */
 export function TimeSeriesChart({ series, unit, spanSeconds, height = 220, ariaLabel, yMax, emptyHint, className }: Props) {
   const [showTable, setShowTable] = useState(false);
-  const gid = useId().replace(/:/g, "");
   const rows = useMemo<Row[]>(() => {
     const byT = new Map<number, Row>();
     for (const s of series) {
@@ -97,7 +96,7 @@ export function TimeSeriesChart({ series, unit, spanSeconds, height = 220, ariaL
         {ariaLabel} {summary}
       </figcaption>
       {showTable ? (
-        <div className="overflow-auto rounded-lg border border-line" style={{ height }}>
+        <div className="overflow-auto rounded-[3px] border border-line" style={{ height }}>
           <table className="w-full text-left text-xs">
             <thead className="sticky top-0 bg-raised text-faint">
               <tr>
@@ -128,16 +127,8 @@ export function TimeSeriesChart({ series, unit, spanSeconds, height = 220, ariaL
       ) : hasData ? (
         <div style={{ height }} aria-hidden>
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={rows} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
-              <defs>
-                {series.map((s) => (
-                  <linearGradient key={s.key} id={`${gid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={s.color} stopOpacity={0.28} />
-                    <stop offset="100%" stopColor={s.color} stopOpacity={0} />
-                  </linearGradient>
-                ))}
-              </defs>
-              <CartesianGrid stroke="rgb(var(--line))" strokeOpacity={0.55} vertical={false} />
+            <ComposedChart data={rows} margin={{ top: 6, right: 32, bottom: 0, left: 0 }}>
+              <CartesianGrid stroke="rgb(var(--line))" strokeOpacity={0.8} strokeDasharray="2 4" />
               <XAxis
                 dataKey="t"
                 type="number"
@@ -145,16 +136,17 @@ export function TimeSeriesChart({ series, unit, spanSeconds, height = 220, ariaL
                 domain={domain}
                 allowDataOverflow
                 tickFormatter={(t: number) => formatTick(t, spanSeconds)}
-                tick={{ fill: "rgb(var(--faint))", fontSize: 11 }}
+                tick={{ fill: "rgb(var(--muted))", fontFamily: "ui-monospace, Consolas, monospace", fontSize: 11 }}
                 tickLine={false}
                 axisLine={{ stroke: "rgb(var(--line))" }}
-                minTickGap={48}
+                minTickGap={36}
+                interval="preserveStartEnd"
               />
               <YAxis
-                width={84}
+                width={88}
                 domain={[0, yMax ?? "auto"]}
                 tickFormatter={(v: number) => formatValue(v, unit)}
-                tick={{ fill: "rgb(var(--faint))", fontSize: 11 }}
+                tick={{ fill: "rgb(var(--muted))", fontFamily: "ui-monospace, Consolas, monospace", fontSize: 11 }}
                 tickLine={false}
                 axisLine={false}
                 tickCount={5}
@@ -165,7 +157,7 @@ export function TimeSeriesChart({ series, unit, spanSeconds, height = 220, ariaL
                 content={({ active, payload, label }) => {
                   if (!active || !payload?.length) return null;
                   return (
-                    <div className="rounded-lg border border-line bg-raised/95 px-3 py-2 text-xs shadow-xl">
+                    <div className="rounded-[3px] border border-line bg-raised px-3 py-2 text-xs shadow-xl">
                       <p className="mb-1 text-faint">{formatDateTime(label as number)}</p>
                       {series.map((s) => {
                         const item = payload.find((p) => p.dataKey === s.key);
@@ -188,12 +180,13 @@ export function TimeSeriesChart({ series, unit, spanSeconds, height = 220, ariaL
                 s.fill !== false ? (
                   <Area
                     key={s.key}
-                    type="monotone"
+                    type="linear"
                     dataKey={s.key}
                     name={s.name}
                     stroke={s.color}
                     strokeWidth={2}
-                    fill={`url(#${gid}-${s.key})`}
+                    fill={s.color}
+                    fillOpacity={0.07}
                     dot={false}
                     activeDot={{ r: 4, stroke: "rgb(var(--surface))", strokeWidth: 2 }}
                     connectNulls={false}
@@ -202,7 +195,7 @@ export function TimeSeriesChart({ series, unit, spanSeconds, height = 220, ariaL
                 ) : (
                   <Line
                     key={s.key}
-                    type="monotone"
+                    type="linear"
                     dataKey={s.key}
                     name={s.name}
                     stroke={s.color}
@@ -218,7 +211,7 @@ export function TimeSeriesChart({ series, unit, spanSeconds, height = 220, ariaL
           </ResponsiveContainer>
         </div>
       ) : (
-        <div className="flex items-center justify-center rounded-lg border border-dashed border-line text-center text-xs text-muted" style={{ height }}>
+        <div className="flex items-center justify-center rounded-[3px] border border-dashed border-line text-center text-xs text-muted" style={{ height }}>
           <p className="max-w-sm px-4">{emptyHint ?? "No measured data in this period."}</p>
         </div>
       )}

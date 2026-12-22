@@ -90,7 +90,7 @@ export function DeviceDetailPage() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <FavoriteButton name={d.name} favorite={d.favorite} onToggle={isAdmin ? () => favorite.mutate(d) : undefined} disabled={favorite.isPending} />
-              <h1 className="truncate text-xl font-semibold tracking-tight text-ink">{d.name}</h1>
+              <h1 className="min-w-0 break-words text-[28px] font-semibold tracking-tight text-ink">{d.name}</h1>
               {d.is_demo && <DemoTag />}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2">

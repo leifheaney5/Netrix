@@ -25,12 +25,12 @@ interface TopDevices {
 
 function StatTile({ label, value, sub, icon }: { label: string; value: string; sub?: React.ReactNode; icon?: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-line bg-raised/40 px-3.5 py-2.5">
+    <div className="min-w-0 rounded-[2px] border-l border-line bg-bg/40 px-3.5 py-2.5">
       <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-faint">
         {icon}
         {label}
       </p>
-      <p className="num mt-1 text-lg font-semibold text-ink">{value}</p>
+      <p className="num mt-1 font-mono text-xl font-semibold text-ink">{value}</p>
       {sub && <p className="num mt-0.5 text-[11px] text-muted">{sub}</p>}
     </div>
   );

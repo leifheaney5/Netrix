@@ -91,7 +91,7 @@ export function FindingDetailPage() {
         {back}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight text-ink">{f.title}</h1>
+            <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-ink">{f.title}</h1>
             <p className="mt-1 text-sm text-muted">
               on{" "}
               <Link to={`/devices/${f.asset_id}`} className="text-accent hover:underline">
@@ -134,7 +134,7 @@ export function FindingDetailPage() {
           <Card>
             <CardHeader title="What was found" subtitle="Facts and inferences are kept apart on purpose." />
             <CardBody className="space-y-4">
-              <section aria-labelledby="observed-h" className="rounded-lg border border-accent/25 bg-accent/[0.05] p-3.5">
+              <section aria-labelledby="observed-h" className="border-l-2 border-accent bg-accent/[0.05] px-4 py-3.5">
                 <h3 id="observed-h" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-accent">
                   <Eye className="h-3.5 w-3.5" aria-hidden /> Observed (fact)
                 </h3>
@@ -144,7 +144,7 @@ export function FindingDetailPage() {
                 </p>
               </section>
               {f.inference && (
-                <section aria-labelledby="inferred-h" className="rounded-lg border border-violet/30 bg-violet/[0.06] p-3.5">
+                <section aria-labelledby="inferred-h" className="border-l-2 border-violet bg-violet/[0.06] px-4 py-3.5">
                   <h3 id="inferred-h" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-violet">
                     <FlaskConical className="h-3.5 w-3.5" aria-hidden /> Inferred (not tested)
                   </h3>
