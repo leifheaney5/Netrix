@@ -102,7 +102,7 @@ export function LoginPage() {
           </div>
           <p className="mt-5 flex flex-wrap justify-between gap-2 border-b border-line pb-4 font-mono text-[11px] text-faint">
             <span>NETRIX {meta?.version ? `v${meta.version}` : ""}</span>
-            <span>{meta?.public_demo_mode ? "SYNTHETIC DATA" : "NO DEFAULT CREDENTIALS"}</span>
+            <span className="uppercase">{meta?.public_demo_mode ? "Synthetic data" : "There are no default credentials."}</span>
           </p>
         </section>
       </div>
