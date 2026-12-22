@@ -15,7 +15,7 @@ import { formatDateTime, titleCase } from "@/lib/format";
 
 const SEVERITIES = ["high", "medium", "low", "info"] as const;
 const EXPORT_LINK =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-raised px-3.5 text-sm text-ink transition-colors hover:border-faint hover:bg-raised/70";
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-[3px] border border-line bg-raised px-3.5 text-sm text-ink transition-colors hover:border-faint hover:bg-raised/70";
 const STATUS_FILTERS = [
   { value: "active", label: "Active" },
   { value: "resolved", label: "Resolved (verified)" },
@@ -327,7 +327,7 @@ export function SecurityPage() {
         }
       />
 
-      <Notice tone="info" title="What these findings are — and are not" icon={<ShieldCheck className="h-4 w-4" />}>
+      <Notice tone="info" title="Assessment scope" icon={<ShieldCheck className="h-4 w-4" />}>
         Netrix reads configuration and state that each device's own agent reports. It does not scan the network, probe ports or attempt to
         exploit anything. A finding is therefore an <strong className="text-ink">observed configuration</strong> or a{" "}
         <strong className="text-ink">potential exposure</strong> — never proof of exploitability — and a finding is only called resolved after the
@@ -339,18 +339,18 @@ export function SecurityPage() {
       ) : findings.isLoading ? (
         <Skeleton className="h-24 w-full" />
       ) : (
-        <section aria-label="Findings summary" className="grid gap-4 lg:grid-cols-2">
-          <Card>
+        <section aria-label="Findings summary" className="grid gap-px rounded-[3px] border border-line bg-line lg:grid-cols-2">
+          <div className="min-w-0 bg-surface">
             <CardHeader title="Active findings by severity" subtitle={`${active.length} open, acknowledged or snoozed.`} />
             <CardBody>
-              <dl className="grid grid-cols-4 gap-2 text-center">
+              <dl className="grid grid-cols-4 divide-x divide-line text-center">
                 {SEVERITIES.map((s) => (
                   <StatTile key={s} label={s} value={active.filter((f) => f.severity === s).length} />
                 ))}
               </dl>
             </CardBody>
-          </Card>
-          <Card>
+          </div>
+          <div className="min-w-0 bg-surface">
             <CardHeader
               title="All findings by status"
               subtitle={
@@ -364,7 +364,7 @@ export function SecurityPage() {
               }
             />
             <CardBody>
-              <dl className="grid grid-cols-5 gap-2 text-center">
+              <dl className="grid grid-cols-3 gap-px bg-line text-center sm:grid-cols-5">
                 <StatTile label="Open" value={count((f) => f.status === "open")} />
                 <StatTile label="Ack'd" value={count((f) => f.status === "acknowledged")} hint="Acknowledged" />
                 <StatTile label="Snoozed" value={count((f) => f.status === "snoozed")} />
@@ -372,11 +372,11 @@ export function SecurityPage() {
                 <StatTile label="Unverified" value={count((f) => f.status === "closed_unverified")} hint="Closed by a person without a successful re-check — not counted as fixed" />
               </dl>
             </CardBody>
-          </Card>
+          </div>
         </section>
       )}
 
-      {demoMode && <DemoControls isAdmin={isAdmin} />}
+      {demoMode && isAdmin && <DemoControls isAdmin={isAdmin} />}
 
       <Tabs value={tab} onValueChange={(v) => setSearch(v === "findings" ? {} : { tab: v }, { replace: true })}>
         <TabsList label="Security sections">
@@ -394,6 +394,7 @@ export function SecurityPage() {
           <AssessmentsTab names={names} />
         </TabsContent>
       </Tabs>
+      {demoMode && !isAdmin && <DemoControls isAdmin={isAdmin} />}
     </div>
   );
 }

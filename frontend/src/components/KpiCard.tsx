@@ -2,7 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { Card, Skeleton } from "@/components/ui/primitives";
+import { Skeleton } from "@/components/ui/primitives";
 import { DemoTag, Provenance, StateBadge } from "@/components/ui/status";
 import type { Kpi } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -39,11 +39,11 @@ interface Props {
 export function KpiCard({ kpi, icon, to, live, footer, demo }: Props) {
   if (!kpi) {
     return (
-      <Card className="p-4">
+      <div className="min-h-[132px] bg-surface p-4">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="mt-3 h-7 w-20" />
         <Skeleton className="mt-3 h-3 w-28" />
-      </Card>
+      </div>
     );
   }
   const measured = kpi.value !== null && kpi.value !== undefined;
@@ -55,45 +55,35 @@ export function KpiCard({ kpi, icon, to, live, footer, demo }: Props) {
       to={to}
       data-testid={`kpi-${kpi.key}`}
       data-state={kpi.state}
-      className="group block rounded-xl focus-visible:outline-none"
+      className="group relative flex min-w-0 flex-col bg-surface px-3.5 py-3 transition-colors hover:bg-raised focus-visible:z-10"
       aria-label={`${kpi.label}: ${measured ? `${d.value} ${d.unit}` : kpi.state}. Open details.`}
     >
-      <Card className="h-full p-4 transition-colors group-hover:border-accent/40">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-xs font-medium text-muted">
-            <span className="text-faint">{icon}</span>
-            {kpi.label}
-          </span>
-          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-faint opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-        </div>
+      <div className="flex items-start justify-between gap-1.5">
+        <span className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium leading-snug text-muted">
+          <span className="hidden shrink-0 text-faint sm:inline">{icon}</span>
+          {kpi.label}
+        </span>
+        {demo ? <DemoTag /> : <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-faint opacity-50 group-hover:text-accent group-hover:opacity-100" aria-hidden />}
+      </div>
+      <div className="mt-2.5 flex min-h-[33px] flex-wrap items-baseline gap-1.5">
         {measured ? (
-          <p className="mt-2 flex items-baseline gap-1.5">
-            <span className={cn("num text-[26px] font-semibold leading-none tracking-tight", kpi.state === "stale" ? "text-muted" : "text-ink")}>{d.value}</span>
-            <span className="text-xs text-muted">{d.unit}</span>
-            {kpi.state === "stale" && <StateBadge state="stale" className="ml-1" />}
-            {demo && (
-              <span className="ml-auto self-center">
-                <DemoTag />
-              </span>
-            )}
-          </p>
+          <>
+            <span className={cn("num font-mono text-[29px] font-semibold leading-none tracking-tight", kpi.state === "stale" ? "text-muted" : "text-ink")}>{d.value}</span>
+            <span className="font-mono text-[11px] text-muted">{d.unit}</span>
+            {kpi.state === "stale" && <StateBadge state="stale" />}
+          </>
         ) : (
-          <div className="mt-2.5 flex items-center justify-between gap-2">
-            <StateBadge state={kpi.state} />
-            {demo && <DemoTag />}
-          </div>
+          <StateBadge state={kpi.state} />
         )}
-        <div className="mt-2 min-h-[30px]">
-          {footer}
-          {!measured && kpi.reason ? (
-            <p title={kpi.reason} className="line-clamp-2 text-[11px] leading-snug text-faint">
-              {kpi.reason}
-            </p>
-          ) : (
-            <Provenance ts={ts} source={kpi.source} point={kpi.observation_point} />
-          )}
-        </div>
-      </Card>
+      </div>
+      {footer && <div className="mt-1">{footer}</div>}
+      <div className="mt-auto pt-2">
+        {!measured && kpi.reason ? (
+          <p title={kpi.reason} className="text-[11px] leading-snug text-faint">{kpi.reason}</p>
+        ) : (
+          <Provenance ts={ts} source={kpi.source} point={kpi.observation_point} />
+        )}
+      </div>
     </Link>
   );
 }

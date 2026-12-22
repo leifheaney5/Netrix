@@ -16,8 +16,8 @@ export function Logo({ size = 28, withText = true }: { size?: number; withText?:
       </svg>
       {withText && (
         <span className="leading-none">
-          <span className="block text-[15px] font-bold tracking-[0.12em] text-ink">NETRIX</span>
-          <span className="mt-0.5 block text-[10px] uppercase tracking-[0.12em] text-faint">Network observability</span>
+          <span className="block text-[18px] font-bold tracking-[0.13em] text-ink">NETRIX</span>
+          <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.07em] text-muted">Network observability</span>
         </span>
       )}
     </span>

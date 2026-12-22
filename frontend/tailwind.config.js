@@ -20,8 +20,8 @@ export default {
         crit: "rgb(var(--crit) / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+        sans: ["Segoe UI", "ui-sans-serif", "system-ui", "-apple-system", "Roboto", "sans-serif"],
+        mono: ["Cascadia Mono", "SFMono-Regular", "Consolas", "Menlo", "ui-monospace", "monospace"],
       },
       boxShadow: { card: "0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6)" },
       keyframes: {

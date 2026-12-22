@@ -17,7 +17,7 @@ import { titleCase } from "@/lib/format";
 
 const PAGE_SIZE = 25;
 const EXPORT_LINK =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-raised px-3.5 text-sm text-ink transition-colors hover:border-faint hover:bg-raised/70";
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-[3px] border border-line bg-raised px-3.5 text-sm text-ink transition-colors hover:border-faint hover:bg-raised/70";
 
 function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);

@@ -66,9 +66,9 @@ export function JsonDetails({ summary, value }: { summary: string; value: unknow
 
 export function StatTile({ label, value, hint, emphasis }: { label: string; value: number; hint?: string; emphasis?: boolean }) {
   return (
-    <div className="rounded-lg border border-line bg-raised/50 px-3 py-2.5" title={hint}>
-      <dd className={cn("num text-xl font-semibold", emphasis && value > 0 ? "text-ink" : value > 0 ? "text-ink" : "text-faint")}>{value}</dd>
-      <dt className="text-[10px] uppercase tracking-wider text-faint">{label}</dt>
+    <div className="min-w-0 bg-surface px-1.5 py-1" title={hint}>
+      <dd className={cn("num font-mono text-2xl font-semibold", emphasis && value > 0 ? "text-ink" : value > 0 ? "text-ink" : "text-faint")}>{value}</dd>
+      <dt className="text-[10px] uppercase tracking-wide text-muted">{label}</dt>
     </div>
   );
 }

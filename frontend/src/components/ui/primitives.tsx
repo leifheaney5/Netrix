@@ -4,7 +4,7 @@ import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputH
 import { cn } from "@/lib/cn";
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("min-w-0 rounded-xl border border-line/80 bg-surface/80 shadow-card backdrop-blur-sm", className)} {...props} />;
+  return <div className={cn("min-w-0 rounded-[3px] border border-line bg-surface", className)} {...props} />;
 }
 
 export function CardHeader({
@@ -21,21 +21,21 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-start justify-between gap-3 px-5 pt-4 sm:flex-nowrap", className)}>
+    <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-line/70 px-4 py-3 sm:px-5", className)}>
       <div className="flex min-w-0 items-start gap-2.5">
-        {icon && <span className="mt-0.5 text-muted">{icon}</span>}
+        {icon && <span className="mt-0.5 text-accent">{icon}</span>}
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold tracking-tight text-ink">{title}</h2>
+          <h2 className="text-sm font-semibold leading-snug text-ink">{title}</h2>
           {subtitle && <p className="mt-0.5 text-xs leading-relaxed text-muted">{subtitle}</p>}
         </div>
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
 export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("px-5 pb-5 pt-3", className)} {...props} />;
+  return <div className={cn("px-4 py-4 sm:px-5", className)} {...props} />;
 }
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -62,7 +62,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-1.5 rounded-[3px] transition-colors disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" ? "h-8 px-2.5 text-xs" : "h-9 px-3.5 text-sm",
         BUTTON_VARIANTS[variant],
         className,
@@ -75,7 +75,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-const FIELD = "w-full rounded-lg border border-line bg-bg/60 px-3 text-sm text-ink placeholder:text-faint transition-colors hover:border-faint disabled:opacity-50";
+const FIELD = "w-full rounded-[3px] border border-line bg-bg px-3 text-sm text-ink placeholder:text-faint transition-colors hover:border-faint disabled:opacity-50";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
   return <input ref={ref} className={cn(FIELD, "h-9", className)} {...props} />;
@@ -124,7 +124,7 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
 export function EmptyState({ icon, title, children, action, className }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-10 text-center", className)}>
-      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-raised text-muted">
+      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-[3px] border border-line bg-raised text-muted">
         {icon ?? <Inbox className="h-5 w-5" aria-hidden />}
       </div>
       <p className="text-sm font-medium text-ink">{title}</p>
@@ -152,10 +152,10 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-ink">{title}</h1>
-        {description && <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">{description}</p>}
+        <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.035em] text-ink">{title}</h1>
+        {description && <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -171,11 +171,11 @@ export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>)
 }
 
 export function Th({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th scope="col" className={cn("whitespace-nowrap border-b border-line px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-faint", className)} {...props} />;
+  return <th scope="col" className={cn("whitespace-nowrap border-b border-line bg-bg/55 px-3 py-2.5 font-mono text-[11px] font-medium uppercase tracking-wider text-muted", className)} {...props} />;
 }
 
 export function Td({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("border-b border-line/50 px-3 py-2.5 align-middle text-ink", className)} {...props} />;
+  return <td className={cn("border-b border-line/70 px-3 py-2.5 align-middle text-ink", className)} {...props} />;
 }
 
 export function Code({ children, className }: { children: ReactNode; className?: string }) {
@@ -190,7 +190,7 @@ export function Notice({ tone = "info", title, children, icon }: { tone?: "info"
     good: "border-good/30 bg-good/[0.07]",
   } as const;
   return (
-    <div className={cn("flex gap-3 rounded-lg border px-3.5 py-3 text-xs leading-relaxed text-muted", tones[tone])}>
+    <div className={cn("flex gap-3 rounded-[3px] border px-3.5 py-3 text-xs leading-relaxed text-muted", tones[tone])}>
       {icon && <span className="mt-0.5 shrink-0 text-ink">{icon}</span>}
       <div>
         {title && <p className="mb-0.5 text-sm font-medium text-ink">{title}</p>}

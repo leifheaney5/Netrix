@@ -59,8 +59,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.post("/auth/logout");
     } finally {
-      qc.clear();
+      // Keep the active auth observers attached so the shell returns to sign-in immediately.
+      await qc.cancelQueries();
+      setCsrfToken(null);
       qc.setQueryData(["me"], null);
+      qc.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" && query.queryKey[0] !== "meta" });
+      qc.getMutationCache().clear();
     }
   }, [qc]);
 
@@ -74,14 +78,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       me,
       meta: meta.data,
-      loading: meQuery.isLoading,
+      loading: meQuery.isLoading || meta.isLoading,
       isAdmin: me?.user.role === "admin",
       demoMode: me?.demo_mode ?? meta.data?.demo_mode ?? false,
       login,
       enterDemo,
       logout,
     }),
-    [me, meta.data, meQuery.isLoading, login, enterDemo, logout],
+    [me, meta.data, meta.isLoading, meQuery.isLoading, login, enterDemo, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
