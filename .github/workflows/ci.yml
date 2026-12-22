@@ -117,6 +117,10 @@ jobs:
         run: docker compose config --quiet
       - name: Build all images (default profiles, including the collector)
         run: docker compose build
+      - name: Build hosted demo images
+        run: |
+          docker build -f backend/Dockerfile.railway backend
+          docker build -f frontend/Dockerfile.railway frontend
 
   e2e:
     name: End-to-end smoke (demo stack + Playwright)
