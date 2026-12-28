@@ -5,22 +5,15 @@ code exists but was never run where it matters.
 
 ## P0 — things that change what the dashboard can tell you
 
-1. **No WAN throughput in real mode.** `wan.rx_bps` / `wan.tx_bps` need counters from
-   the gateway. No gateway provider exists, so the WAN cards read *Unsupported*. Host
-   NIC throughput is a different metric and is never substituted.
-2. **No per-device traffic in real mode.** Attributing bandwidth to devices needs
-   per-client accounting or flow export from the router/switch/AP. Not implemented. The
-   "top devices" view exists only for sources that provide `device.*` series, which
-   today is the demo generator.
-3. **Device inventory is partial.** It comes from the IPv4 neighbour cache of hosts
-   running an agent (devices they recently exchanged packets with), the agents
-   themselves, and optional client-list imports. Devices that never talk to an agent
-   host are invisible. IPv6-only neighbours are not read. Neighbour entries linger for
-   minutes after a device leaves, so "last seen" is approximate.
-4. **No router adapter of any kind.** No SNMP (v3 or otherwise), no UniFi, no
-   OPNsense/pfSense, no flow collector. Only the provider interface, a null provider and
-   the client-list import exist. Consequently Wi-Fi clients/signal, DHCP leases as a
-   live source, and UPnP/port-forward checks (`RTR-UPNP-001`) are *Unsupported*.
+1. **WAN throughput requires interface counters.** Summing client rates cannot establish
+   whole-network throughput.
+2. **Live client rates require an open session.** The [Archer BE550 v2 bridge](../agents/tplink/README.md)
+   reads the English Network Map table. An expired session or a firmware change can interrupt collection.
+3. **Inventory is partial.** The bridge sees only displayed clients with IPv4 and MAC addresses.
+   Devices behind another gateway or hidden by a filter may be absent. A device can remain in
+   inventory after it stops reporting.
+4. **Other gateway capabilities remain unavailable.** There is no SNMP, UniFi, OPNsense,
+   pfSense or flow collector. Wi-Fi signal, live DHCP leases and UPnP checks remain unsupported.
 5. **Remote access is unverified.** `https://observe.example.net` is an illustrative hostname in a
    documented procedure (`DOMAIN_AND_AUTH.md`), not a running endpoint. No DNS, tunnel
    or Access policy was created or verified.
@@ -124,6 +117,5 @@ of devices or the router, multi-site/multi-tenant operation.
    a simulator and the actual router.
 3. Run the Windows agent on a real PC; fix and add a default Windows allowlist.
 4. Deploy tunnel + Access; run the verification checklist; record the results.
-5. Per-device traffic through whichever router integration the actual hardware
-   supports.
+5. Extend per-device traffic support beyond the Archer web interface.
 6. Restore drill, load test, and CI on GitHub.

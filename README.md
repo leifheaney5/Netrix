@@ -152,7 +152,7 @@ Most current Ubuntu/Debian systems already ship this setting. Persist it in
 | **Linux collector** (`agents/linux`, bundled) | Host NIC throughput (1 s), CPU/memory, interfaces, default gateway, IPv4 neighbour cache sightings, listening sockets, gateway/external probes, opt-in Docker published ports, opt-in capacity test and low-rate discovery | WAN throughput, other devices' traffic, Wi-Fi data |
 | **Windows agent** (`agents/windows`, optional) | NIC throughput, firewall profiles, SMBv1/2 state, listening ports | Anything about other devices. **Untested: could not be executed in the build environment** |
 | **Router client-list import** (CSV/JSON) | Point-in-time device inventory with hostnames | Live presence, counters, signal |
-| **Gateway providers** (interface defined, none implemented) | Would provide WAN counters, leases, per-device traffic, Wi-Fi, UPnP state | — |
+| [**TP-Link Archer BE550 v2**](agents/tplink/README.md) | Connected IPv4 clients and their upload and download rates while Network Map is open | WAN totals, signal strength, clients hidden from the table |
 
 The provider interface, the metric glossary and the exact rate formula
 (`bits_per_second = 8 × max(0, Δbytes) / Δt` on a monotonic clock, with reset/wrap/gap
@@ -253,9 +253,8 @@ compose.yaml        The stack; optional profiles: tunnel, docker-inventory, grap
 The full, prioritised list is in [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md). The ones
 that matter most:
 
-1. **No WAN throughput and no per-device traffic in real mode** — no gateway provider is
-   implemented (no SNMP, UniFi, OPNsense or flow collector).
-2. **Device inventory is partial** — passive sightings only.
+1. **WAN totals require separate interface counters.** The Archer bridge reports individual client rates.
+2. **Device inventory depends on coverage.** Agents, imported lists and the visible router table can each miss devices.
 3. **Remote access deployment unverified** — the example hostname is illustrative.
 4. **Windows agent and systemd unit** require host-specific integration verification.
 5. **Single node, PostgreSQL as the time-series store** — fine for a home network, not a
