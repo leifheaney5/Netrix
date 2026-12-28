@@ -2736,6 +2736,18 @@
       "NeighborIn": {
         "additionalProperties": false,
         "properties": {
+          "hostname": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hostname"
+          },
           "interface": {
             "anyOf": [
               {

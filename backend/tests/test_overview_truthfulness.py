@@ -26,7 +26,7 @@ from observenet.models import (
 from observenet.providers.base import NullRouterProvider, RouterCapability, UnsupportedCapability
 from observenet.providers.client_import import ClientListImportProvider, ImportError_, parse_client_list
 from observenet.services.settings import FreshnessSettings
-from observenet.services.views import freshness_state
+from observenet.services.views import freshness_state, network_capabilities
 from observenet.workers import tasks
 from observenet.workers.broker import broker
 from tests import helpers as h
@@ -248,6 +248,83 @@ async def test_sources_endpoint_reports_freshness_and_source_test_is_non_invasiv
 
 
 # ---------------------------------------------------------------- per-device traffic needs a gateway source
+
+
+async def test_router_clients_supply_names_and_measured_rates_only_while_reporting(
+    admin_client: httpx.AsyncClient, agent_token: str
+) -> None:
+    now = utcnow()
+    mac = "00:00:5e:00:53:0a"
+    inventory = h.inventory(
+        now, [("192.0.2.10", mac)], own_ip="192.0.2.1", own_mac="00:00:5e:00:53:01", gateway=None
+    )
+    inventory["neighbors"][0]["hostname"] = "test-client"
+    gateway = h.payload(
+        platform="router",
+        hostname="test-gateway",
+        inventory=inventory,
+        heartbeat={
+            "ts": now.isoformat(),
+            "capabilities": [{"name": "router_clients", "status": "supported"}],
+        },
+        samples=[
+            h.sample("device.rx_bps", 150_000, now, label=mac, interval_s=20),
+            h.sample("device.tx_bps", 0, now, label=mac, interval_s=20),
+        ],
+    )
+    await send(admin_client, agent_token, gateway)
+    devices = (await admin_client.get("/api/v1/devices")).json()["items"]
+    client = next(d for d in devices if d["primary_mac"] == mac)
+    assert client["name"] == "test-client" and client["is_demo"] is False
+    detail = (await admin_client.get(f"/api/v1/devices/{client['id']}")).json()
+    assert detail["addresses"][0]["evidence"] == "router_client"
+    assert detail["addresses"][0]["hostname"] == "test-client"
+    (traffic,) = (await admin_client.get("/api/v1/traffic/top-devices")).json()["devices"]
+    assert (traffic["name"], traffic["rx_bps"], traffic["tx_bps"]) == ("test-client", 150_000, 0)
+    assert traffic["quality"] == "measured" and traffic["asset_id"] == client["id"]
+
+    body = (await admin_client.get("/api/v1/capabilities")).json()
+    caps = {c["key"]: c for c in body["network"]}
+    assert caps["device_inventory"]["sources"] == ["test-gateway"]
+    assert caps["device_inventory"]["status"] == caps["per_device_traffic"]["status"] == "supported"
+    assert caps["wan_throughput"]["status"] == "unsupported"
+    router = body["router_provider"]
+    assert router["configured"] == "gateway"
+    assert {c["capability"] for c in router["capabilities"] if c["status"] == "supported"} == {
+        "device_inventory",
+        "per_device_traffic",
+    }
+    async with session_scope() as session:
+        between = await network_capabilities(session, now + timedelta(seconds=19), FreshnessSettings())
+        assert {c.key for c in between if c.status == "supported"} >= {
+            "per_device_traffic",
+            "device_inventory",
+        }
+        later = await network_capabilities(session, now + timedelta(minutes=2), FreshnessSettings())
+    expired = {c.key: c for c in later}
+    assert expired["device_inventory"].status == "unavailable"
+    assert expired["per_device_traffic"].status == "unsupported"
+
+
+async def test_delayed_router_heartbeat_does_not_imply_a_live_inventory(
+    admin_client: httpx.AsyncClient, agent_token: str
+) -> None:
+    old = h.ago(120)
+    await send(
+        admin_client,
+        agent_token,
+        h.payload(
+            platform="router",
+            heartbeat={
+                "ts": old.isoformat(),
+                "capabilities": [{"name": "router_clients", "status": "supported"}],
+            },
+        ),
+    )
+    body = (await admin_client.get("/api/v1/capabilities")).json()
+    inventory = next(c for c in body["network"] if c["key"] == "device_inventory")
+    assert inventory["status"] == "unavailable" and inventory["sources"] == []
+    assert body["router_provider"]["configured"] == "none"
 
 
 async def test_top_devices_appear_only_with_gateway_per_device_counters(

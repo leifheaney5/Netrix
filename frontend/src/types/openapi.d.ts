@@ -1942,6 +1942,8 @@ export interface components {
         };
         /** NeighborIn */
         NeighborIn: {
+            /** Hostname */
+            hostname?: string | null;
             /** Interface */
             interface?: string | null;
             /** Ip */
