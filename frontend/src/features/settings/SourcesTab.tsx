@@ -16,7 +16,7 @@ type SourceTest = Schemas["SourceTestOut"];
 const KIND_LABEL: Record<string, string> = {
   linux_agent: "Linux agent",
   windows_agent: "Windows agent",
-  router_snmp: "Router (SNMP)",
+  router_snmp: "Router",
   client_import: "Imported client list",
   demo: "Demo generator",
 };
@@ -310,7 +310,7 @@ export function SourcesTab() {
         <CardHeader
           icon={<Router className="h-4 w-4" />}
           title="Gateway / router provider"
-          subtitle="Whole-network and per-device measurements need a source at the gateway. Netrix only ships adapters for interfaces that were actually tested."
+          subtitle="Client rates and WAN totals are separate measurements. Each requires a source that reports it."
           actions={router && <Badge tone={router.configured === "none" ? "neutral" : "info"}>Configured: {router.configured}</Badge>}
         />
         <CardBody className="space-y-4">

@@ -191,7 +191,7 @@ export function TrafficPage() {
           <CardBody>
             <EmptyState
               icon={<CircleSlash className="h-5 w-5" />}
-              title="No gateway source is connected"
+              title="No WAN interface counters available"
               action={
                 <Link to="/settings/sources">
                   <Button size="sm">Data sources</Button>

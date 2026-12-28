@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SeriesMeta } from "@/lib/api";
 
-import { currentRate, trafficSource } from "./traffic";
+import { currentRate, trafficPoints, trafficSource } from "./traffic";
 
 const mac = "00:00:5e:00:53:aa";
 const device = { id: 2, primary_mac: mac, merged_into_id: null };
@@ -27,6 +27,18 @@ describe("device traffic attribution", () => {
     expect(trafficSource(gateway, [wan, host])).toMatchObject({ scope: "wan", label: "wan0" });
     expect(trafficSource({ ...device, id: 3 }, [host, wan])).toBeNull();
     expect(trafficSource({ ...device, merged_into_id: 3 }, [client])).toBeNull();
+  });
+
+  it("plots idle readings at the gateway cadence and breaks on a missed report", () => {
+    const points = [
+      { t: 0, v: 0 }, { t: 1000, v: null }, { t: 2000, v: null },
+      { t: 5000, v: 0 }, { t: 10_200, v: 880 }, { t: 20_300, v: 13 },
+    ];
+    expect(trafficPoints(points, 5)).toEqual([
+      { t: 0, v: 0 }, { t: 5000, v: 0 }, { t: 10_200, v: 880 },
+      { t: 15_200, v: null }, { t: 20_300, v: 13 },
+    ]);
+    expect(trafficPoints([{ t: 0, v: null }], 5)).toEqual([]);
   });
 
   it("distinguishes a measured zero from a stale or missing reading", () => {

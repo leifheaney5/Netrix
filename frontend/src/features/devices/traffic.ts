@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api, type Device, type SeriesMeta } from "@/lib/api";
+import type { ChartPoint } from "@/hooks/useHistory";
 import type { LivePoint } from "@/lib/liveStore";
 
 export function useTrafficSources() {
@@ -44,6 +45,21 @@ export function sourceLabel(source: TrafficSource) {
   if (source.scope === "device") return "Gateway · client traffic";
   if (source.scope === "wan") return "Gateway · WAN total";
   return `Host · ${source.label}`;
+}
+
+// One-second history buckets can be empty between scheduled gateway reports.
+// Break the line only when a report is missing, including on reconnect.
+export function trafficPoints(points: ChartPoint[], interval: number): ChartPoint[] {
+  const result: ChartPoint[] = [];
+  for (const point of points) {
+    if (point.v === null) continue;
+    const previous = result.at(-1);
+    if (previous && point.t - previous.t > interval * 1500) {
+      result.push({ t: previous.t + interval * 1000, v: null });
+    }
+    result.push(point);
+  }
+  return result;
 }
 
 export function currentRate(point: LivePoint | undefined, interval: number, now: number) {

@@ -69,6 +69,7 @@ export interface MergeRow {
 }
 
 export const EVIDENCE_LABELS: Record<string, { label: string; help: string }> = {
+  router_client: { label: "Connected client", help: "Seen in the router’s connected client list at the recorded time." },
   neighbor_cache: {
     label: "Neighbour cache",
     help: "Seen in an agent host's ARP/neighbour table. Weak, passive evidence: only devices that recently talked to that host appear.",
