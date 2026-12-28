@@ -181,8 +181,8 @@ All values are runtime settings (`services/settings.py`, Settings page). Rough v
 
 ## Not implemented (see `LIMITATIONS.md`)
 
-- No SNMP or vendor router adapter; the provider interface and a client-list import
-  exist.
+- SNMP and flow collection remain unsupported. The [Archer bridge](../agents/tplink/README.md)
+  submits client observations through the existing authenticated agent endpoint.
 - Neo4j projection (optional `graph` profile): an idempotent projection of the same topology, implemented in `services/graph_sync.py`; PostgreSQL remains the source of truth (ADR 0006).
 - No email notifications; in-app alerts plus an optional Discord channel or signed webhook,
   delivered from an outbox (`notifications` rows written with the alert change) every 15 s.

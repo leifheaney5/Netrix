@@ -51,12 +51,14 @@ describe("LiveStore", () => {
         ts: "x",
         snapshot: {
           "1|net.rx_bps|eth0": { v: 7, t: "2026-01-01T00:09:58Z", u: "bit/s" },
+          "2|device.rx_bps|client": { v: 0, t: "2026-01-01T00:09:42Z", u: "bit/s", interval_s: 20 },
           "1|net.rx_bps|old0": { v: 9, t: "2026-01-01T00:00:00Z", u: "bit/s" },
         },
       },
       now,
     );
     expect(store.latest("1|net.rx_bps|eth0")?.v).toBe(7);
+    expect(store.latest("2|device.rx_bps|client")?.v).toBe(0);
     expect(store.latest("1|net.rx_bps|old0")).toBeUndefined();
   });
 

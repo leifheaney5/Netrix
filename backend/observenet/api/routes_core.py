@@ -121,17 +121,29 @@ async def capabilities(_: CurrentUser, db: DbSession) -> S.CapabilitiesOut:
             select(func.count()).select_from(DataSource).where(DataSource.kind == "client_import")
         )
     ).scalar_one()
-    provider = NullRouterProvider()
+    network = await views.network_capabilities(db, now, (await get_runtime_settings(db)).freshness)
+    reporting = {c.key: c.detail for c in network if c.status == "supported"}
+    provided = {
+        key: reporting[network_key]
+        for key, network_key in (
+            ("device_inventory", "device_inventory"),
+            ("per_device_traffic", "per_device_traffic"),
+            ("wan_interface_counters", "wan_throughput"),
+        )
+        if network_key in reporting
+    }
+    configured = "gateway" if provided else "client-list-import" if has_import else "none"
+    if has_import:
+        provided.setdefault("device_inventory", "Point-in-time import of the router's client list.")
     return S.CapabilitiesOut(
-        generated_at=now, demo_mode=get_config().demo_mode, network=await views.network_capabilities(db, now),
+        generated_at=now, demo_mode=get_config().demo_mode, network=network,
         router_provider={
-            "configured": "client-list-import" if has_import else "none",
+            "configured": configured,
             "capabilities": [
                 {"capability": c.capability.value,
-                 "status": "supported" if has_import and c.capability.value == "device_inventory" else c.status,
-                 "detail": "Point-in-time import of the router's client list." if has_import
-                 and c.capability.value == "device_inventory" else c.detail}
-                for c in provider.capabilities()
+                 "status": "supported" if c.capability.value in provided else c.status,
+                 "detail": provided.get(c.capability.value, "No source reports this capability." if provided else c.detail)}
+                for c in NullRouterProvider().capabilities()
             ],
             "planned_adapters": [
                 {"key": p.key, "title": p.title, "would_provide": [c.value for c in p.would_provide],
@@ -340,6 +352,8 @@ async def test_source(source_id: int, admin: AdminUser, db: DbSession) -> S.Sour
         )
         source.posture_requested_at = now
         note = "A fresh posture snapshot was requested; it arrives on the agent's next config poll (≤ 10 s)."
+    elif source.platform == "router":
+        note = "Check the connected client list if the router has stopped reporting."
     else:
         note = "Imported sources are point-in-time; re-import to refresh."
     add_audit(db, "source.test", actor_user_id=admin.user.id, actor_label=admin.user.username, target_type="source",
@@ -457,7 +471,7 @@ async def metrics_current(_: CurrentUser, db: DbSession, metric: str | None = No
         ts = datetime.fromisoformat(cur["t"])
         out.append(S.CurrentValue(key=key, source_id=int(sid), metric=m, label=label, value=cur["v"], unit=cur["u"],
                                   quality=cur.get("q", "measured"), ts=ts, age_s=(now - ts).total_seconds(),
-                                  freshness=views.freshness_state(ts, now, settings.freshness)))  # fmt: skip
+                                  freshness=views.freshness_state(ts, now, settings.freshness, cur.get("interval_s", 1.0))))  # fmt: skip
     return sorted(out, key=lambda c: c.key)
 
 

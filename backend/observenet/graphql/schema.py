@@ -118,7 +118,7 @@ class Loaders:
         self.services = _group_loader(ObservedService, ObservedService.port, ObservedService.active.is_(True))
         self.findings = _group_loader(FindingModel, FindingModel.last_observed_at.desc())
         self.assets: DataLoader[int, Asset | None] = DataLoader(load_fn=self._load_assets)
-        self.agent_last_seen: DataLoader[int, datetime | None] = DataLoader(
+        self.agent_last_seen: DataLoader[int, tuple[datetime | None, float] | None] = DataLoader(
             load_fn=self._load_agent_last_seen
         )
         self._freshness: asyncio.Future[FreshnessSettings] | None = None
@@ -137,14 +137,14 @@ class Loaders:
             return (await get_runtime_settings(db)).freshness
 
     @staticmethod
-    async def _load_agent_last_seen(asset_ids: list[int]) -> list[datetime | None]:
+    async def _load_agent_last_seen(asset_ids: list[int]) -> list[tuple[datetime | None, float] | None]:
         async with session_scope() as db:
             result = await db.execute(
-                select(DataSource.asset_id, func.max(DataSource.last_seen_at))
+                select(DataSource.asset_id, DataSource.last_seen_at, DataSource.expected_interval_s)
                 .where(DataSource.asset_id.in_(asset_ids))
-                .group_by(DataSource.asset_id)
+                .order_by(DataSource.last_seen_at.asc().nulls_first())
             )
-            seen: dict[int | None, datetime | None] = {asset_id: last for asset_id, last in result.all()}
+            seen = {asset_id: (last, interval) for asset_id, last, interval in result.all()}
         return [seen.get(i) for i in asset_ids]
 
     @staticmethod

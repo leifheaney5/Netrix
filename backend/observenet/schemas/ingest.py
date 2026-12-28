@@ -131,6 +131,7 @@ class InterfaceIn(_Model):
 
 class NeighborIn(_Model):
     ip: Str64
+    hostname: Str255 | None = None
     mac: Annotated[str, Field(max_length=17)] | None = None
     interface: Str64 | None = None
     state: Annotated[str, Field(max_length=24)] = "reachable"

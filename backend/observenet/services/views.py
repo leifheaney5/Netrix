@@ -37,7 +37,7 @@ PER_DEVICE_GUIDANCE = (
 )
 WAN_GUIDANCE = (
     "WAN throughput needs counters from the gateway's WAN interface (for example read-only SNMPv3 IF-MIB). "
-    "No gateway source is connected, so WAN utilization is not shown. The host NIC series is a different metric."
+    "Client rates and host interface measurements cannot establish total WAN utilization."
 )
 
 
@@ -56,17 +56,21 @@ def freshness_state(
 
 
 def presence(
-    asset: Asset, now: datetime, fresh: FreshnessSettings, agent_last_seen: datetime | None = None
+    asset: Asset,
+    now: datetime,
+    fresh: FreshnessSettings,
+    agent_timing: tuple[datetime | None, float] | None = None,
 ) -> dict[str, str]:
     """Source-dependent presence. Deliberately never says 'offline': not being seen by a
     passive source does not prove a device is disconnected."""
     if asset.managed:
-        state = freshness_state(agent_last_seen, now, fresh)
+        last_seen, interval = agent_timing or (None, 1.0)
+        state = freshness_state(last_seen, now, fresh, interval)
         if state == "live":
             return {
                 "state": "reporting",
                 "label": "Agent reporting",
-                "basis": "Its agent sent data in the last few seconds.",
+                "basis": "Its agent is reporting within the expected interval.",
             }
         if state == "stale":
             return {
@@ -81,9 +85,9 @@ def presence(
     age = (now - asset.last_seen).total_seconds()
     if age <= fresh.device_seen_recently_s:
         return {"state": "seen_recently", "label": "Seen recently",
-                "basis": "Present in a collector's neighbour cache recently. Cache entries can outlive a departed device by a few minutes."}  # fmt: skip
+                "basis": "Recently reported by an inventory source. A sighting can outlast the connection."}  # fmt: skip
     return {"state": "not_seen_recently", "label": "Not seen recently",
-            "basis": "No passive sighting lately. This is not proof it is offline: quiet devices drop out of neighbour caches."}  # fmt: skip
+            "basis": "No recent inventory sighting. This is not proof it is offline. The device may be quiet or outside the source's coverage."}  # fmt: skip
 
 
 class Kpi(BaseModel):
@@ -122,22 +126,36 @@ async def current_values() -> dict[str, dict[str, Any]]:
     return out
 
 
-async def network_capabilities(session: AsyncSession, now: datetime) -> list[NetCapability]:
+async def network_capabilities(
+    session: AsyncSession, now: datetime, fresh: FreshnessSettings
+) -> list[NetCapability]:
     sources = list((await session.execute(select(DataSource).where(DataSource.enabled.is_(True)))).scalars())
     by_id = {s.id: s for s in sources}
     recent = now - timedelta(minutes=10)
     series = (
         await session.execute(
-            select(MetricSeries.metric, MetricSeries.source_id)
+            select(
+                MetricSeries.metric,
+                MetricSeries.source_id,
+                MetricSeries.interval_s,
+                func.max(MetricSeries.last_ts),
+            )
             .where(MetricSeries.last_ts > recent)
-            .distinct()
+            .group_by(MetricSeries.metric, MetricSeries.source_id, MetricSeries.interval_s)
         )
     ).all()
 
     def having(prefix: str) -> list[str]:
-        return sorted(
-            {by_id[sid].name for metric, sid in series if metric.startswith(prefix) and sid in by_id}
-        )
+        names = set()
+        for metric, sid, interval, last_ts in series:
+            if sid not in by_id or not metric.startswith(prefix):
+                continue
+            if prefix in ("device.", "wan.") and (
+                by_id[sid].platform != "router" or freshness_state(last_ts, now, fresh, interval) != "live"
+            ):
+                continue
+            names.add(by_id[sid].name)
+        return sorted(names)
 
     caps = {
         (c.source_id, c.name): c
@@ -164,7 +182,7 @@ async def network_capabilities(session: AsyncSession, now: datetime) -> list[Net
     wan = having("wan.")
     out.append(NetCapability(
         key="wan_throughput", title="WAN throughput", status="supported" if wan else "unsupported",
-        detail="Gateway WAN interface counters." if wan else "No gateway source connected.", sources=wan,
+        detail="Gateway WAN interface counters." if wan else "No recent WAN interface counters.", sources=wan,
         guidance=None if wan else WAN_GUIDANCE,
     ))  # fmt: skip
     dev = having("device.")
@@ -176,14 +194,29 @@ async def network_capabilities(session: AsyncSession, now: datetime) -> list[Net
     neigh = agent_cap("neighbor_cache")
     imports = sorted(s.name for s in sources if s.kind == "client_import")
     inv_sources = (neigh[2] if neigh and neigh[0] == "supported" else []) + imports
+    routers = sorted(
+        by_id[sid].name
+        for (sid, name), cap in caps.items()
+        if name == "router_clients"
+        and by_id[sid].platform == "router"
+        and cap.status == "supported"
+        and freshness_state(by_id[sid].last_seen_at, now, fresh, by_id[sid].expected_interval_s) == "live"
+        and freshness_state(cap.updated_at, now, fresh, by_id[sid].expected_interval_s) == "live"
+    )
+    if routers:
+        inventory_detail = (
+            "Includes clients listed by the reporting router. Devices behind other gateways or "
+            "outside its client list may be missing."
+        )
+    elif inv_sources:
+        inventory_detail = "Passive sightings and point-in-time imports are not a complete inventory."
+    else:
+        inventory_detail = "No inventory source yet. Start an agent or import your router's client list."
     out.append(NetCapability(
-        key="device_inventory", title="Device inventory", status="partial" if inv_sources else "unavailable",
-        detail=("Passive sightings only (neighbour cache of agent hosts" + (", imported client list" if imports else "")
-                + "). Devices that never talk to an agent host are not seen; this is not a complete inventory.")
-        if inv_sources else "No inventory source yet. Start an agent or import your router's client list.",
-        sources=inv_sources,
-        guidance="For authoritative inventory, import the router's DHCP/client list (Devices → Import client list) "
-                 "or connect a gateway provider that reports leases.",
+        key="device_inventory", title="Device inventory",
+        status="supported" if routers else "partial" if inv_sources else "unavailable",
+        detail=inventory_detail, sources=inv_sources + routers,
+        guidance=None if routers else "Connect a router client list or import a snapshot from Devices.",
     ))  # fmt: skip
     probe = having("probe.")
     out.append(NetCapability(
@@ -333,7 +366,7 @@ async def build_overview(
     # Devices
     assets = list((await session.execute(select(Asset).where(Asset.merged_into_id.is_(None)))).scalars())
     agent_seen = {
-        s.asset_id: s.last_seen_at
+        s.asset_id: (s.last_seen_at, s.expected_interval_s)
         for s in (await session.execute(select(DataSource))).scalars()
         if s.asset_id
     }
@@ -344,11 +377,11 @@ async def build_overview(
     newest = max((a.last_seen for a in assets if a.last_seen), default=None)
     kpis.append(Kpi(
         key="devices", label="Known devices", value=float(len(assets)) if assets else None, unit="devices",
-        state="ok" if assets else "unknown", ts=newest, source="Passive sightings + agents" if assets else None,
+        state="ok" if assets else "unknown", ts=newest, source="Inventory sources" if assets else None,
         reason=None if assets else "No device has been observed yet.",
         detail={"present": counts.get("seen_recently", 0) + counts.get("reporting", 0) + counts.get("reporting_stale", 0),
                 "not_seen_recently": counts.get("not_seen_recently", 0) + counts.get("agent_silent", 0),
-                "unknown": counts.get("unknown", 0), "coverage": "partial — passive sightings are not a complete inventory"},
+                "unknown": counts.get("unknown", 0), "coverage": "partial — limited to devices observed by reporting sources"},
     ))  # fmt: skip
 
     # WAN (only from a gateway source) — never substituted with host NIC numbers.
@@ -447,7 +480,9 @@ async def build_overview(
             )
         ).scalars()
     )
-    dev_cap = next(c for c in await network_capabilities(session, now) if c.key == "per_device_traffic")
+    dev_cap = next(
+        c for c in await network_capabilities(session, now, fresh) if c.key == "per_device_traffic"
+    )
     return {
         "generated_at": now,
         "demo_mode": get_config().demo_mode,

@@ -17,7 +17,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { api, type Device, type DevicePage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 100;
 const EXPORT_LINK =
   "inline-flex h-9 items-center justify-center gap-1.5 rounded-[3px] border border-line bg-raised px-3.5 text-sm text-ink transition-colors hover:border-faint hover:bg-raised/70";
 
@@ -249,7 +249,7 @@ export function DevicesPage() {
               }
             >
               This list is empty because nothing has been observed — Netrix does not invent devices. Entries appear when an agent reports its
-              neighbour cache, when an agent registers itself, or when you import your router's client list. See{" "}
+              neighbour cache, when an agent registers itself, or when a router supplies a client list. See{" "}
               <Link to="/settings/sources" className="text-accent hover:underline">
                 Settings → Data sources
               </Link>

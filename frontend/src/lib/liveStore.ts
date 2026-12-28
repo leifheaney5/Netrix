@@ -41,7 +41,7 @@ interface Frame {
   upstream?: boolean;
   samples?: WireSample[];
   events?: LiveEvent[];
-  snapshot?: Record<string, { v: number; t: string; u: string; q?: string }>;
+  snapshot?: Record<string, { v: number; t: string; u: string; q?: string; interval_s?: number }>;
   demo_mode?: boolean;
 }
 
@@ -126,7 +126,7 @@ export class LiveStore {
     if (frame.type === "hello" && frame.snapshot) {
       for (const [key, cur] of Object.entries(frame.snapshot)) {
         const t = Date.parse(cur.t);
-        if (now - t < 15000) this.push(key, { t, v: cur.v });
+        if (now - t < Math.max(15, 3 * (cur.interval_s ?? 1)) * 1000) this.push(key, { t, v: cur.v });
       }
     }
     for (const s of frame.samples ?? []) {

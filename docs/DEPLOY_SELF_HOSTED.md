@@ -146,7 +146,7 @@ What to expect on a fresh real-mode install:
 - Gateway latency: yes if ICMP is permitted (next step); otherwise the capability shows
   `unavailable` with the reason.
 - Devices: `observe-host` itself plus whatever is in its neighbour cache (partial).
-- WAN throughput and per-device traffic: **Unsupported** (no gateway source).
+- The host agent alone cannot measure WAN or per-client traffic. See section 10 for client rates.
 - Findings: any wildcard listeners on `observe-host` not on the allowlist (`tcp/22` is
   allowlisted by default).
 
@@ -215,9 +215,10 @@ point-in-time snapshot; repeat it when you want fresher names.
 
 ## 10. Router telemetry
 
-There is no router adapter yet. WAN throughput, per-device traffic, Wi-Fi signal and
-UPnP/port-forward checks stay **Unsupported** regardless of router model. The client
-list import above is the only router-derived data.
+The optional [Archer BE550 v2 bridge](../agents/tplink/README.md) reads the signed-in
+Network Map client table and sends per-client rates to a private loopback instance.
+It requires a visible Chrome session. WAN totals, Wi-Fi signal and router settings
+remain unavailable. Use the import above for a one-time inventory.
 
 ## 11. Backups
 

@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { scaleBps } from "@/lib/format";
 import { seriesKey, type LivePoint } from "@/lib/liveStore";
 
-import { currentRate, sourceLabel, type TrafficSource } from "./traffic";
+import { currentRate, sourceLabel, trafficPoints, type TrafficSource } from "./traffic";
 
 function Rate({ icon: Icon, value, label, compact }: { icon: LucideIcon; value: number | null; label: string; compact: boolean }) {
   const rate = scaleBps(value);
@@ -32,17 +32,17 @@ export function Rates({ source, compact = false }: { source: TrafficSource; comp
   const now = Date.now();
   return (
     <div className={cn(compact ? "space-y-0.5" : "grid grid-cols-2 gap-2")} title={sourceLabel(source)}>
-      <Rate icon={ArrowDown} label="Receive" compact={compact} value={status === "live" ? currentRate(rx, source.interval, now) : null} />
-      <Rate icon={ArrowUp} label="Transmit" compact={compact} value={status === "live" ? currentRate(tx, source.interval, now) : null} />
+      <Rate icon={ArrowDown} label={source.scope === "device" ? "Download" : "Receive"} compact={compact} value={status === "live" ? currentRate(rx, source.interval, now) : null} />
+      <Rate icon={ArrowUp} label={source.scope === "device" ? "Upload" : "Transmit"} compact={compact} value={status === "live" ? currentRate(tx, source.interval, now) : null} />
     </div>
   );
 }
 
 // Show only samples seen by this browser. Time gaps break the trace.
 function trace(points: LivePoint[], now: number, peak: number, interval: number) {
-  let previous = 0;
+  let previous: number | undefined;
   return points.map(({ t, v }) => {
-    const command = t - previous > interval * 2000 ? "M" : "L";
+    const command = previous === undefined || t - previous > interval * 1500 ? "M" : "L";
     previous = t;
     return `${command}${((t - now + 60_000) / 600).toFixed(1)} ${(30 - 28 * v / peak).toFixed(1)}`;
   }).join(" ");
@@ -80,6 +80,7 @@ export function DeviceTraffic({ source, compact = false }: { source: TrafficSour
       </div>
     );
   }
+  const plot = (points: typeof rx.points) => period.bucket < source.interval || period.live ? trafficPoints(points, source.interval) : points;
   return (
     <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-1">
@@ -98,8 +99,8 @@ export function DeviceTraffic({ source, compact = false }: { source: TrafficSour
           spanSeconds={period.seconds}
           ariaLabel={`${sourceLabel(source)} over the last ${period.label}.`}
           series={[
-            { key: "rx", name: "Receive", color: SERIES_COLORS[0], points: rx.points, fill: true },
-            { key: "tx", name: "Transmit", color: SERIES_COLORS[1], points: tx.points },
+            { key: "rx", name: source.scope === "device" ? "Download" : "Receive", color: SERIES_COLORS[0], points: plot(rx.points), fill: true },
+            { key: "tx", name: source.scope === "device" ? "Upload" : "Transmit", color: SERIES_COLORS[1], points: plot(tx.points) },
           ]}
           emptyHint="No samples recorded in this period."
         />

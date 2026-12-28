@@ -64,7 +64,7 @@ DISCLAIMER = (
     "test reachability, so a finding is an observed configuration or a potential exposure — never proof of exploitability."
 )
 COVERAGE_NOTE = (
-    "Inventory is built from passive sightings (agent neighbour caches, agents themselves, imported client lists). "
+    "Inventory can include agent reports, neighbour caches, router clients and imported lists. "
     "It is not guaranteed complete, and 'not seen recently' does not mean offline."
 )
 
@@ -79,7 +79,7 @@ async def _device_rows(db: AsyncSession, assets: list[Asset]) -> list[S.DeviceOu
     now = utcnow()
     ids = [a.id for a in assets]
     sources = {s.id: s for s in (await db.execute(select(DataSource))).scalars()}
-    agent_seen = {s.asset_id: s.last_seen_at for s in sources.values() if s.asset_id}
+    agent_seen = {s.asset_id: (s.last_seen_at, s.expected_interval_s) for s in sources.values() if s.asset_id}
     obs: dict[int, AddressObservation] = {}
     for row in (await db.execute(select(AddressObservation).where(AddressObservation.asset_id.in_(ids))
                                  .order_by(AddressObservation.last_seen))).scalars():  # fmt: skip

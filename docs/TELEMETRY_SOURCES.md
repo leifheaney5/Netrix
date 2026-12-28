@@ -23,7 +23,8 @@ Sources (`data_sources`) report **capabilities** (`capabilities` table) with a s
 network-level capability matrix (`GET /api/v1/capabilities`) is computed from those rows
 and from which series actually received data in the last 10 minutes.
 
-Gateway integrations implement `RouterTelemetryProvider`
+The [Archer bridge](../agents/tplink/README.md) sends agent batches with platform `router`.
+The separate provider interface is `RouterTelemetryProvider`
 (`backend/observenet/providers/base.py`): capability negotiation over
 `device_inventory`, `dhcp_leases`, `arp_table`, `wan_interface_counters`,
 `wifi_clients_signal`, `per_device_traffic`, `flow_records`,
@@ -36,7 +37,7 @@ returning invented data.
 |---|---|---|---|
 | **Host NIC traffic** — bytes through one host's own interface | `net.rx_bps`, `net.tx_bps`, `net.rx_pps`, `net.tx_pps` (label = interface) | Agent on that host | Implemented (Linux agent; Windows agent emits rx/tx bps, untested) |
 | **WAN throughput** — traffic crossing the gateway's WAN port | `wan.rx_bps`, `wan.tx_bps` | Gateway WAN interface counters | **Unsupported**: metric names and UI handling exist, no real provider emits them. Demo mode emits synthetic values. |
-| **Per-device traffic** | `device.rx_bps`, `device.tx_bps` (label = MAC) | Per-client accounting on the gateway, or flow export | **Unsupported** in real mode. Demo only. |
+| **Per-device traffic** | `device.rx_bps`, `device.tx_bps` (label = MAC) | Per-client accounting on the gateway, or flow export | The Archer bridge reads displayed rates in real mode. Demo clients use synthetic values. |
 | **LAN traffic** between other devices | — | Managed switch / flow export | Not measured. Host NIC series cover only the agent host's share. |
 | **Wi-Fi PHY link rate / signal** | — | AP or controller provider | Unsupported. Never derived from anything else. |
 | **Interface link speed** (negotiated, e.g. 1000 Mbit/s) | `interfaces.link_speed_mbps` (inventory attribute, not a series) | Agent | Implemented; labelled as link rate, not throughput. |
@@ -125,6 +126,7 @@ settings.
 
 | Path | Status | Would provide | Would not provide |
 |---|---|---|---|
+| Archer BE550 v2 bridge | **Implemented** | Visible IPv4 clients, upload and download rates | WAN counters, hidden clients, Wi-Fi signal |
 | Client-list import | **Implemented** | Device inventory (point in time) | Anything live |
 | SNMPv3 IF-MIB (read-only) | **Not implemented.** No SNMP code exists in this repository. | WAN interface octet counters (`ifHCInOctets`/`ifHCOutOctets`) → `wan.rx_bps`/`wan.tx_bps`; interface up/down | Per-device utilisation (generic interface counters cannot attribute traffic to clients), Wi-Fi signal, UPnP/port-forward settings |
 | UniFi Network controller | Not implemented (listed as a planned adapter) | Inventory, Wi-Fi clients/signal, per-client traffic | — |
@@ -132,8 +134,8 @@ settings.
 | NetFlow / IPFIX / sFlow | Not implemented (planned) | Flow records, per-device traffic | — |
 
 Planned adapters are listed by `GET /api/v1/capabilities` with
-`status: "not_implemented"` and the reason. An adapter will only be added against a
-public, documented interface that can be tested; none was available during this build.
+`status: "not_implemented"` and the reason. The Archer bridge depends on the English web interface and may need
+updates after a firmware change.
 
 When SNMP is added, the intended design is to poll from the on-prem collector and keep
 SNMPv3 credentials on that host only (never in the backend database).

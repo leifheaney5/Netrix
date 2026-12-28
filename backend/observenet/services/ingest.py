@@ -189,7 +189,13 @@ async def accept(
             latest: dict[str, str] = {}
             for s in sorted(samples, key=lambda x: x.ts):
                 latest[f"{source.id}|{s.metric}|{s.label}"] = json.dumps(
-                    {"v": s.value, "t": s.ts.isoformat(), "u": s.unit, "q": s.quality}
+                    {
+                        "v": s.value,
+                        "t": s.ts.isoformat(),
+                        "u": s.unit,
+                        "q": s.quality,
+                        "interval_s": s.interval_s,
+                    }
                 )
             await redis.hset(CURRENT_HASH, mapping=latest)  # type: ignore[arg-type]  # redis-py Mapping is invariant
             await redis.publish(LIVE_CHANNEL, json.dumps(frame))
@@ -234,12 +240,13 @@ async def process_batch(
     if ledger.first() is None:
         return {"duplicate": True, "samples": 0}
 
-    now = utcnow()
     asset = await identity.resolve_agent_asset(
         session, source=source, agent_uid=payload.agent.agent_uid, hostname=payload.agent.hostname,
         platform=source.platform or payload.agent.platform, now=max(received_at, source.last_seen_at or received_at),
     )  # fmt: skip
     settings = await get_runtime_settings(session)
+    if source.platform == "router" and payload.samples:
+        source.expected_interval_s = min(s.interval_s for s in payload.samples)
 
     valid_targets = set((await session.execute(select(ProbeTarget.id))).scalars())
     payload.probe_results = [p for p in payload.probe_results if p.target_id in valid_targets]
@@ -284,14 +291,20 @@ async def process_batch(
         for name in hb.errors:
             COLLECTOR_FAILURES.labels(source=source.name, collector=name).inc()
         source.last_error = "; ".join(f"{k}: {v}" for k, v in sorted(hb.errors.items())) or None
+        reported_at = min(hb.ts, received_at)
         for cap in hb.capabilities:
             stmt = pg_insert(Capability).values(
-                source_id=source.id, name=cap.name, status=cap.status, detail=cap.detail
+                source_id=source.id,
+                name=cap.name,
+                status=cap.status,
+                detail=cap.detail,
+                updated_at=reported_at,
             )
             await session.execute(
                 stmt.on_conflict_do_update(
                     index_elements=["source_id", "name"],
-                    set_={"status": cap.status, "detail": cap.detail, "updated_at": now},
+                    set_={"status": cap.status, "detail": cap.detail, "updated_at": reported_at},
+                    where=Capability.updated_at <= reported_at,
                 )  # fmt: skip
             )
     if source.last_seen_at is None or received_at > source.last_seen_at:
@@ -363,11 +376,21 @@ async def apply_inventory(
         source.config = {**source.config, "learning_until": learning_until}
     learning = now < datetime.fromisoformat(learning_until)
     own_ips = {a.address for i in inv.interfaces for a in i.addresses}
+    router = source.platform == "router"
+    evidence = "router_client" if router else "neighbor_cache"
+    table = "client list" if router else "neighbour cache"
     for n in inv.neighbors:
         if n.ip in own_ips or (n.interface and _is_virtual(n.interface)):
             continue  # containers/VMs on this host's virtual bridges are not LAN devices
-        sighting = await identity.reconcile_sighting(session, source=source, ip=n.ip, mac=n.mac, hostname=None,
-                                                     kind="neighbor_cache", now=now)  # fmt: skip
+        sighting = await identity.reconcile_sighting(
+            session,
+            source=source,
+            ip=n.ip,
+            mac=n.mac,
+            hostname=n.hostname if router else None,
+            kind=evidence,
+            now=now,
+        )
         if sighting is None:
             continue
         if inv.default_gateway and n.ip == inv.default_gateway.ip and sighting.asset.asset_type == "unknown":
@@ -383,7 +406,7 @@ async def apply_inventory(
                     dedup_key=f"new_device:{sighting.asset.id}", breached=True, cleared=False,
                     title=f"New device observed at {n.ip}",
                     summary=f"A device not seen before appeared at {n.ip}" + (f" (MAC {n.mac})" if n.mac else "")
-                    + f", observed in the neighbour cache of '{source.name}'. This is an observation, not a threat verdict.",
+                    + f", observed in the {table} of '{source.name}'. This is an observation, not a threat verdict.",
                     source_ts=now, asset_id=sighting.asset.id, source_id=source.id,
                     details={"ip": n.ip, "mac": n.mac, "confidence": sighting.asset.confidence}, is_demo=source.is_demo,
                 ),
