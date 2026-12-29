@@ -27,6 +27,8 @@ from observenet.services.settings import RetentionSettings
 MAX_POINTS = 1500
 MAX_RANGE = timedelta(days=366)
 ALLOWED_BUCKETS = (1, 5, 10, 15, 30, 60, 300, 900, 1800, 3600, 10800, 21600, 86400)
+# MetricSeries.last_ts is refreshed at most this often, so it can trail the newest sample by this much.
+LAST_TS_RESOLUTION = timedelta(seconds=30)
 
 # (source_id, metric, label) -> series_id; safe to cache because series rows are immutable keys.
 _series_cache: dict[tuple[int, str, str], int] = {}
@@ -105,9 +107,9 @@ async def insert_samples(session: AsyncSession, rows: list[dict[str, Any]]) -> i
             text(
                 "UPDATE metric_series SET first_ts = LEAST(COALESCE(first_ts, :lo), :lo), "
                 "last_ts = GREATEST(COALESCE(last_ts, :hi), :hi) "
-                "WHERE id = :id AND (last_ts IS NULL OR last_ts < :hi - interval '30 seconds' OR first_ts IS NULL)"
+                "WHERE id = :id AND (last_ts IS NULL OR last_ts < :due OR first_ts IS NULL)"
             ),
-            {"lo": lo, "hi": hi, "id": series_id},
+            {"lo": lo, "hi": hi, "due": hi - LAST_TS_RESOLUTION, "id": series_id},
         )
     return inserted
 

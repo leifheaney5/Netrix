@@ -327,6 +327,34 @@ async def test_delayed_router_heartbeat_does_not_imply_a_live_inventory(
     assert body["router_provider"]["configured"] == "none"
 
 
+async def test_a_gateway_reporting_every_second_stays_supported(
+    admin_client: httpx.AsyncClient, agent_token: str
+) -> None:
+    """The stored time of a series' newest sample is only refreshed now and then."""
+    now = utcnow()
+    for age in (25, 0):
+        ts = h.ago(age, now)
+        await send(
+            admin_client,
+            agent_token,
+            h.payload(
+                platform="router",
+                samples=[
+                    h.sample("wan.rx_bps", 900_000, ts, label="wan0"),
+                    h.sample("device.rx_bps", 150_000, ts, label="00:00:5e:00:53:0a"),
+                ],
+            ),
+        )
+    body = (await admin_client.get("/api/v1/capabilities")).json()
+    caps = {c["key"]: c["status"] for c in body["network"]}
+    assert caps["wan_throughput"] == caps["per_device_traffic"] == "supported"
+    assert body["router_provider"]["configured"] == "gateway"
+    async with session_scope() as session:
+        later = await network_capabilities(session, now + timedelta(minutes=1), FreshnessSettings())
+    expired = {c.key: c.status for c in later}
+    assert expired["wan_throughput"] == expired["per_device_traffic"] == "unsupported"
+
+
 async def test_top_devices_appear_only_with_gateway_per_device_counters(
     admin_client: httpx.AsyncClient, agent_token: str
 ) -> None:
