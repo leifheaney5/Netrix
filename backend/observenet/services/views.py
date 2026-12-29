@@ -29,6 +29,7 @@ from observenet.models import (
 )
 from observenet.services.connectivity import compute_window_stats, internet_status, load_points
 from observenet.services.settings import FreshnessSettings, RuntimeSettings
+from observenet.services.timeseries import LAST_TS_RESOLUTION
 
 PER_DEVICE_GUIDANCE = (
     "Per-device traffic requires a supported gateway integration. A host on the LAN only sees its own "
@@ -151,7 +152,8 @@ async def network_capabilities(
             if sid not in by_id or not metric.startswith(prefix):
                 continue
             if prefix in ("device.", "wan.") and (
-                by_id[sid].platform != "router" or freshness_state(last_ts, now, fresh, interval) != "live"
+                by_id[sid].platform != "router"
+                or freshness_state(last_ts + LAST_TS_RESOLUTION, now, fresh, interval) != "live"
             ):
                 continue
             names.add(by_id[sid].name)
